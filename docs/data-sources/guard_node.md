@@ -29,6 +29,8 @@ A server's node in a Guard network, registered ahead of time. Created without a 
 - `config` (String)
 - `display_name` (String)
 - `endpoint` (String)
+- `enforcement` (String)
+- `enforcing` (Boolean)
 - `enrollment_key` (String)
 - `ephemeral` (Boolean)
 - `guard_node_id` (String) Server-assigned resource id — the last segment of `name`, and what other resources' `*_id` attributes take.

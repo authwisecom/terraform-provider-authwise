@@ -23,6 +23,7 @@ import (
 	validator "github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	types "github.com/hashicorp/terraform-plugin-framework/types"
 	protojson "google.golang.org/protobuf/encoding/protojson"
+	proto "google.golang.org/protobuf/proto"
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
 	structpb "google.golang.org/protobuf/types/known/structpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -74,6 +75,11 @@ func NodeResourceSchema() schema.Schema {
 				Optional:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
+			"enforcement": schema.StringAttribute{
+				Computed:   true,
+				Validators: []validator.String{stringvalidator.OneOf("ENFORCEMENT_STATE_UNSPECIFIED", "ENFORCEMENT_STATE_ENFORCING", "ENFORCEMENT_STATE_READY", "ENFORCEMENT_STATE_UNABLE")},
+			},
+			"enforcing": schema.BoolAttribute{Computed: true},
 			"enrollment_key": schema.StringAttribute{
 				Computed:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
@@ -184,6 +190,8 @@ type NodeModel struct {
 	TrustedIssuerRule types.String         `tfsdk:"trusted_issuer_rule"`
 	Ephemeral         types.Bool           `tfsdk:"ephemeral"`
 	Capabilities      types.List           `tfsdk:"capabilities"`
+	Enforcing         types.Bool           `tfsdk:"enforcing"`
+	Enforcement       types.String         `tfsdk:"enforcement"`
 }
 
 // NewNodeModel returns a model with every attribute set to its typed null; collection types cannot be zero-valued.
@@ -197,6 +205,8 @@ func NewNodeModel() *NodeModel {
 		Config:            jsontypes.NewNormalizedNull(),
 		DisplayName:       types.StringNull(),
 		Endpoint:          types.StringNull(),
+		Enforcement:       types.StringNull(),
+		Enforcing:         types.BoolNull(),
 		EnrollmentKey:     types.StringNull(),
 		Ephemeral:         types.BoolNull(),
 		GuardNodeId:       types.StringNull(),
@@ -275,6 +285,12 @@ func (m *NodeModel) ToProto(ctx context.Context) (*v1alpha1.Node, diag.Diagnosti
 	out.Ephemeral = m.Ephemeral.ValueBool()
 	if !m.Capabilities.IsNull() && !m.Capabilities.IsUnknown() {
 		diags.Append(m.Capabilities.ElementsAs(ctx, &out.Capabilities, false)...)
+	}
+	if !m.Enforcing.IsNull() && !m.Enforcing.IsUnknown() {
+		out.Enforcing = proto.Bool(m.Enforcing.ValueBool())
+	}
+	if !m.Enforcement.IsNull() && !m.Enforcement.IsUnknown() {
+		out.Enforcement = v1alpha1.EnforcementState(v1alpha1.EnforcementState_value[m.Enforcement.ValueString()])
 	}
 	return out, diags
 }
@@ -405,6 +421,12 @@ func (m *NodeModel) FromProto(ctx context.Context, e *v1alpha1.Node) diag.Diagno
 		diags.Append(d...)
 		m.Capabilities = v
 	}
+	if e.Enforcing == nil {
+		m.Enforcing = types.BoolNull()
+	} else {
+		m.Enforcing = types.BoolValue(*e.Enforcing)
+	}
+	m.Enforcement = tf.EnumValue(m.Enforcement, int32(e.Enforcement), e.Enforcement.String())
 	return diags
 }
 
@@ -598,6 +620,8 @@ func NodeDataSourceSchema() schema1.Schema {
 			},
 			"display_name":   schema1.StringAttribute{Computed: true},
 			"endpoint":       schema1.StringAttribute{Computed: true},
+			"enforcement":    schema1.StringAttribute{Computed: true},
+			"enforcing":      schema1.BoolAttribute{Computed: true},
 			"enrollment_key": schema1.StringAttribute{Computed: true},
 			"ephemeral":      schema1.BoolAttribute{Computed: true},
 			"guard_node_id": schema1.StringAttribute{
@@ -688,6 +712,8 @@ type NodeItemModel struct {
 	TrustedIssuerRule types.String         `tfsdk:"trusted_issuer_rule"`
 	Ephemeral         types.Bool           `tfsdk:"ephemeral"`
 	Capabilities      types.List           `tfsdk:"capabilities"`
+	Enforcing         types.Bool           `tfsdk:"enforcing"`
+	Enforcement       types.String         `tfsdk:"enforcement"`
 }
 
 // NodeItemAttrTypes returns the attribute types of one guard_nodes list element.
@@ -701,6 +727,8 @@ func NodeItemAttrTypes() map[string]attr.Type {
 		"config":               jsontypes.NormalizedType{},
 		"display_name":         types.StringType,
 		"endpoint":             types.StringType,
+		"enforcement":          types.StringType,
+		"enforcing":            types.BoolType,
 		"enrollment_key":       types.StringType,
 		"ephemeral":            types.BoolType,
 		"guard_node_id":        types.StringType,
@@ -754,6 +782,8 @@ func NodeListDataSourceSchema() schema1.Schema {
 					},
 					"display_name":   schema1.StringAttribute{Computed: true},
 					"endpoint":       schema1.StringAttribute{Computed: true},
+					"enforcement":    schema1.StringAttribute{Computed: true},
+					"enforcing":      schema1.BoolAttribute{Computed: true},
 					"enrollment_key": schema1.StringAttribute{Computed: true},
 					"ephemeral":      schema1.BoolAttribute{Computed: true},
 					"guard_node_id": schema1.StringAttribute{
@@ -928,6 +958,12 @@ func nodeItemFromProto(ctx context.Context, crud *tf.Crud[*v1alpha1.Node, *NodeM
 		diags.Append(d...)
 		item.Capabilities = v
 	}
+	if e.Enforcing == nil {
+		item.Enforcing = types.BoolNull()
+	} else {
+		item.Enforcing = types.BoolValue(*e.Enforcing)
+	}
+	item.Enforcement = tf.EnumValue(item.Enforcement, int32(e.Enforcement), e.Enforcement.String())
 	id, err := crud.IDFromName(e.Name)
 	if err != nil {
 		diags.AddError("unexpected guard_node name", err.Error())

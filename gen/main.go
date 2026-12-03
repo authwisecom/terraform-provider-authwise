@@ -671,11 +671,12 @@ func main() {
 				guard("node"), guardList("nodes"),
 				withImmutable("address"),
 				// How a node joined and what it reports (train 2026.11.GFK.1):
-				// read only. node_groups and capabilities move with group
-				// membership and the agent's reports, not with a write here.
+				// read only. node_groups, capabilities and grant enforcement
+				// (enforcing, enforcement; guard-control v0.36.1) move with
+				// group membership and the agent's polls, not with a write here.
 				withComputed("allowed_ips", "owner_id", "state", "roles", "auth_code", "auth_code_expires_at", "last_seen_at", "platform",
-					"enrollment_key", "trusted_issuer_rule", "ephemeral"),
-				withVolatile("node_groups", "capabilities"),
+					"enrollment_key", "trusted_issuer_rule", "ephemeral", "enforcing", "enforcement"),
+				withVolatile("node_groups", "capabilities", "enforcing", "enforcement"),
 				withSensitive("auth_code"),
 				withJSON("config")),
 			// Node groups (train 2026.11.GFK.1, GUARD_KUBERNETES.md §7): a

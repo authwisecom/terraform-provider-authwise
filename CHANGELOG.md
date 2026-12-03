@@ -62,6 +62,16 @@ NOTES:
   `route_endpoint_name` (kit#1021), now described. kit refuses them outside
   the administration tenant. The realm's `email_domains` is left out of
   `authwise_realm.config`: kit's admin API refuses it on every realm write.
+* apis v0.92.0 adds two read-only attributes to `authwise_guard_node` and
+  the `authwise_guard_node` and `authwise_guard_nodes` data sources, from
+  guard-control v0.36.1: `enforcing`, whether the node's agent said on its
+  last poll that it checks each peer against a permit list (null when it did
+  not say), and `enforcement`, the same as a state
+  (`ENFORCEMENT_STATE_ENFORCING`, `_READY` or `_UNABLE`;
+  `_UNSPECIFIED` from an older guard-control). Both follow the agent's polls,
+  so an update plans them unknown.
+* `authwise_issuer.account_client_id` stays read-only. kit v1.100.0 refuses a
+  write that names it (kit#1059); the provider never sends it.
 
 ## 0.38.1 (November 24, 2026)
 
