@@ -2,11 +2,14 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"regexp"
 
 	"git.authwise.com/authwise/terraform-provider-authwise/internal/generated"
+	"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 )
@@ -39,10 +42,17 @@ const issuerBindingDeprecation = "kit#911: an issuer answers at a host through a
 	"This is a create-time convenience that makes the first binding, read back afterwards; kit removes it at the contract (kit#912)."
 
 var (
-	_ resource.Resource                = &issuerResource{}
-	_ resource.ResourceWithConfigure   = &issuerResource{}
-	_ resource.ResourceWithImportState = &issuerResource{}
+	_ resource.Resource                   = &issuerResource{}
+	_ resource.ResourceWithConfigure      = &issuerResource{}
+	_ resource.ResourceWithImportState    = &issuerResource{}
+	_ resource.ResourceWithValidateConfig = &issuerResource{}
 )
+
+// accountClientOverrideDeprecation is IssuerConfig.account_client_id's
+// deprecation (kit#1069, ACCOUNT_PAGE_AUDIENCE.md AC-D7).
+const accountClientOverrideDeprecation = "`config.account_client_id` is deprecated (kit#1069): kit gives every issuer its account page client, " +
+	"in the issuer's account audience (`account_client_id`, `account_audience_id`). kit refuses a create that sets it and an update that changes it; " +
+	"a stored value is honoured for one more release. Remove it from `config`: applying that clears it."
 
 // issuerResource is the generated authwise_issuer with the descriptions
 // and deprecations of its domain fields. domain_id and path keep the
@@ -84,6 +94,35 @@ func (r *issuerResource) Schema(ctx context.Context, req resource.SchemaRequest,
 	describe("preferred_binding_id", "The binding (`idb-…`) kit builds the links it mails on: the invitation accept, the password reset, the address verification. "+
 		"Empty means the issuer's first binding. Written by `authwise_issuer_preferred_binding`, since a binding names its issuer and the issuer naming the binding back would be a cycle.", "")
 	describe("preferred_domain_id", "**Deprecated** (kit#911) for `preferred_binding_id`, which is what kit builds mailed links on. This reads back the domain kit#857 stored, for one more release.", "")
+	describe("account_client_id", "The account page's client (`c-…`): the public PKCE client the issuer's account page signs in with. kit creates it with the issuer, "+
+		"in the issuer's account audience, and deletes it with the issuer (kit#1069).", "")
+	describe("account_audience_id", "The issuer's account audience (`a-…`), named `urn:authwise:account`: a built-in audience kit creates with the issuer and deletes with it (kit#1069). "+
+		"It holds only the account page's client, so a token from the account page names it and no product's audience. "+
+		"It shows in `authwise_audiences`; it is kit's, so it is not managed here.", "")
+}
+
+// ValidateConfig warns when config names the deprecated account page
+// client override (kit#1069). The domain binding embeds issuerResource and
+// has no config: nothing to check there.
+func (r *issuerResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	if _, ok := req.Config.Schema.GetAttributes()[configAttribute]; !ok {
+		return
+	}
+	var cfg jsontypes.Normalized
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(configAttribute), &cfg)...)
+	if cfg.IsNull() || cfg.IsUnknown() {
+		return
+	}
+	var fields map[string]json.RawMessage
+	if json.Unmarshal([]byte(cfg.ValueString()), &fields) != nil {
+		return // the generated resource reports JSON it cannot read
+	}
+	for _, k := range []string{"account_client_id", "accountClientId"} {
+		if v, ok := fields[k]; ok && string(v) != `""` && string(v) != "null" {
+			resp.Diagnostics.AddAttributeWarning(path.Root(configAttribute), "config.account_client_id is deprecated", accountClientOverrideDeprecation)
+			return
+		}
+	}
 }
 
 func (r *issuerResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {

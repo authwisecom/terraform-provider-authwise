@@ -24,6 +24,7 @@ An OAuth 2.0 / OpenID Connect issuer: the login a set of applications shares, wi
 
 ### Read-Only
 
+- `account_audience_id` (String)
 - `account_client_id` (String)
 - `bindings` (Attributes List) (see [below for nested schema](#nestedatt--bindings))
 - `config` (String)

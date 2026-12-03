@@ -75,7 +75,7 @@ resource "authwise_issuer_domain_binding" "mcp" {
 ### Optional
 
 - `access_token_expire_seconds` (Number) Access token lifetime in seconds. Unset takes the value from the layer above (tenant, issuer, audience, client).
-- `account_client_id` (String) The issuer's account-page client: the public PKCE client the account page signs in with.
+- `account_client_id` (String) **Deprecated** (kit#1069): leave it out. kit gives every issuer its account page client, in the issuer's account audience (`authwise_issuer.account_client_id`, `account_audience_id`), and refuses a create that sets this and an update that changes it. A stored value is honoured for one more release; an update without it clears it.
 - `cimd` (Attributes) Client ID Metadata Documents (kit#413): whether this issuer accepts an https URL as a `client_id`, fetching the client's registration from the document at that URL, as MCP clients such as Claude do. Unset is off, and an issuer that never set it plans no change. (see [below for nested schema](#nestedatt--cimd))
 - `cors` (Attributes) The browser origins allowed to call kit. (see [below for nested schema](#nestedatt--cors))
 - `external_provider_selector` (Attributes) An endpoint decides. At most one of `single_realm_provider_selector`, `multi_realm_provider_selector`, `external_provider_selector` may be set. (see [below for nested schema](#nestedatt--external_provider_selector))

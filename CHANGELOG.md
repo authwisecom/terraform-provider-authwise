@@ -31,6 +31,22 @@ BREAKING CHANGES:
 
 UPGRADING:
 
+* **Every issuer has its account page's own audience; `config.account_client_id`
+  is deprecated (tf#90, kit#1069, apis v0.95.0).** From the kit release with
+  kit#1069, kit creates an audience named `urn:authwise:account` and the
+  account page's client in it together with the issuer, and deletes them
+  with it. Before, the client sat in the issuer's first audience.
+  * `authwise_issuer` and its data sources read the audience back in the
+    new `account_audience_id`. `account_client_id` is now set from the
+    apply that creates the issuer, not from the first audience's.
+  * `authwise_audiences` lists the account audience beside your own. It is
+    kit's: it is not managed here, and kit refuses to delete it.
+  * An audience whose `display_name` starts `urn:authwise:` is refused.
+  * `config.account_client_id` warns at plan. kit refuses a create that
+    sets it and an update that changes it. A configuration that still
+    carries the stored value keeps applying, and kit honours that value for
+    one more release. Remove it: the next apply clears it.
+
 * **`skip_if_device_trusted` is unset, `true` or `false`, and the provider
   now sends an explicit `false` (tf#87, kit#1026, apis v0.90.0).** On a
   realm's floor (`authwise_realm_authentication_policy.floor`) the three

@@ -360,8 +360,10 @@ func main() {
 			// domain_name is its hostname, read back. kit still takes
 			// domain_name on create until kit#810, but the provider sends
 			// domain_id only.
-			// account_client_id is the account page's client, which kit
-			// creates at the issuer's first audience (kit#827).
+			// account_client_id is the account page's client and
+			// account_audience_id its built-in audience
+			// (`urn:authwise:account`), both created by kit with the issuer
+			// and deleted with it (kit#1069, ACCOUNT_PAGE_AUDIENCE.md).
 			// preferred_domain_id is the host kit builds mailed links on
 			// (kit#857), read back here and written by
 			// authwise_issuer_preferred_domain: a custom domain names its
@@ -379,7 +381,7 @@ func main() {
 			crud[corepb.Issuer](scopeTenant,
 				withT1([]string{fieldLabels, fieldConfig}),
 				withDescription("An OAuth 2.0 / OpenID Connect issuer: the login a set of applications shares, with its token lifetimes and which realm or realms people sign in to (`config`). It answers at the hosts its `authwise_issuer_domain_binding`s name (kit#911). Its pages use its default theme variant (`authwise_theme_variant.is_default`), or the tenant's default theme when it has none.\n\n`status` is `active` (the default) or `disabled`: sign-in, token issue, discovery and every hosted page on a disabled issuer's hosts stop at once. Changing it is made in place and keeps everything under it; kit 1.91.0 or later (the `identity.object-status` feature), and the administration tenant's own objects cannot be turned off."), withJSON("config"),
-				withImmutable("domain_id", "path"), withComputed("account_client_id"), withVolatile("preferred_domain_id", "preferred_binding_id", "bindings", "domain_name"),
+				withImmutable("domain_id", "path"), withComputed("account_client_id", "account_audience_id"), withVolatile("preferred_domain_id", "preferred_binding_id", "bindings", "domain_name"),
 				withReferences(map[string]gentf.Reference{"domain_id": refDomain})),
 			crud[corepb.Realm](scopeTenant,
 				withT1([]string{fieldLabels, fieldConfig}),

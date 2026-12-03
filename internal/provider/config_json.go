@@ -238,7 +238,7 @@ var configJSONSpecs = []configJSONSpec{
 		attribute:   "authwise_issuer.config",
 		description: "An issuer's config: its token lifetimes, CORS, and which realm or realms people sign in to (one of the three provider selectors).",
 		descriptions: withTokenLifetimes(map[string]string{
-			"account_client_id":                                          "The issuer's account-page client: the public PKCE client the account page signs in with.",
+			"account_client_id":                                          "**Deprecated** (kit#1069): leave it out. kit gives every issuer its account page client, in the issuer's account audience (`authwise_issuer.account_client_id`, `account_audience_id`), and refuses a create that sets this and an update that changes it. A stored value is honoured for one more release; an update without it clears it.",
 			"single_realm_provider_selector":                             "Every login goes to one realm.",
 			"single_realm_provider_selector.realm_name":                  "The realm's full resource name, e.g. `authwise_realm.x.name`.",
 			"multi_realm_provider_selector":                              "Identifier-first: the login page asks for an identifier, and ordered rules route it to a realm. kit refuses a selector it could not honour, naming the field.",

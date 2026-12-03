@@ -31,6 +31,10 @@ import (
 func IssuerResourceSchema() schema.Schema {
 	return schema.Schema{
 		Attributes: map[string]schema.Attribute{
+			"account_audience_id": schema.StringAttribute{
+				Computed:      true,
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
 			"account_client_id": schema.StringAttribute{
 				Computed:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
@@ -159,6 +163,7 @@ type IssuerModel struct {
 	Config             jsontypes.Normalized `tfsdk:"config"`
 	DomainId           types.String         `tfsdk:"domain_id"`
 	AccountClientId    types.String         `tfsdk:"account_client_id"`
+	AccountAudienceId  types.String         `tfsdk:"account_audience_id"`
 	PreferredDomainId  types.String         `tfsdk:"preferred_domain_id"`
 	PreferredBindingId types.String         `tfsdk:"preferred_binding_id"`
 	Bindings           types.List           `tfsdk:"bindings"`
@@ -168,6 +173,7 @@ type IssuerModel struct {
 // NewIssuerModel returns a model with every attribute set to its typed null; collection types cannot be zero-valued.
 func NewIssuerModel() *IssuerModel {
 	return &IssuerModel{
+		AccountAudienceId:  types.StringNull(),
 		AccountClientId:    types.StringNull(),
 		Bindings:           types.ListNull(types.ObjectType{AttrTypes: IssuerBindingsAttrTypes()}),
 		Config:             jsontypes.NewNormalizedNull(),
@@ -204,6 +210,7 @@ func (m *IssuerModel) ToProto(ctx context.Context) (*v1alpha1.Issuer, diag.Diagn
 	}
 	out.DomainId = m.DomainId.ValueString()
 	out.AccountClientId = m.AccountClientId.ValueString()
+	out.AccountAudienceId = m.AccountAudienceId.ValueString()
 	out.PreferredDomainId = m.PreferredDomainId.ValueString()
 	out.PreferredBindingId = m.PreferredBindingId.ValueString()
 	if !m.Bindings.IsNull() && !m.Bindings.IsUnknown() {
@@ -275,6 +282,11 @@ func (m *IssuerModel) FromProto(ctx context.Context, e *v1alpha1.Issuer) diag.Di
 		m.AccountClientId = types.StringNull()
 	} else {
 		m.AccountClientId = types.StringValue(e.AccountClientId)
+	}
+	if e.AccountAudienceId == "" {
+		m.AccountAudienceId = types.StringNull()
+	} else {
+		m.AccountAudienceId = types.StringValue(e.AccountAudienceId)
 	}
 	if e.PreferredDomainId == "" {
 		m.PreferredDomainId = types.StringNull()
@@ -505,7 +517,8 @@ func (r *issuerResource) ImportState(ctx context.Context, req resource.ImportSta
 func IssuerDataSourceSchema() schema1.Schema {
 	return schema1.Schema{
 		Attributes: map[string]schema1.Attribute{
-			"account_client_id": schema1.StringAttribute{Computed: true},
+			"account_audience_id": schema1.StringAttribute{Computed: true},
+			"account_client_id":   schema1.StringAttribute{Computed: true},
 			"bindings": schema1.ListNestedAttribute{
 				Computed: true,
 				NestedObject: schema1.NestedAttributeObject{Attributes: map[string]schema1.Attribute{
@@ -585,6 +598,7 @@ type IssuerItemModel struct {
 	Config             jsontypes.Normalized `tfsdk:"config"`
 	DomainId           types.String         `tfsdk:"domain_id"`
 	AccountClientId    types.String         `tfsdk:"account_client_id"`
+	AccountAudienceId  types.String         `tfsdk:"account_audience_id"`
 	PreferredDomainId  types.String         `tfsdk:"preferred_domain_id"`
 	PreferredBindingId types.String         `tfsdk:"preferred_binding_id"`
 	Bindings           types.List           `tfsdk:"bindings"`
@@ -594,6 +608,7 @@ type IssuerItemModel struct {
 // IssuerItemAttrTypes returns the attribute types of one issuers list element.
 func IssuerItemAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
+		"account_audience_id":  types.StringType,
 		"account_client_id":    types.StringType,
 		"bindings":             types.ListType{ElemType: types.ObjectType{AttrTypes: IssuerBindingsAttrTypes()}},
 		"config":               jsontypes.NormalizedType{},
@@ -623,7 +638,8 @@ func IssuerListDataSourceSchema() schema1.Schema {
 				Computed:            true,
 				MarkdownDescription: "Every issuer under the parent, in the order the API lists them.",
 				NestedObject: schema1.NestedAttributeObject{Attributes: map[string]schema1.Attribute{
-					"account_client_id": schema1.StringAttribute{Computed: true},
+					"account_audience_id": schema1.StringAttribute{Computed: true},
+					"account_client_id":   schema1.StringAttribute{Computed: true},
 					"bindings": schema1.ListNestedAttribute{
 						Computed: true,
 						NestedObject: schema1.NestedAttributeObject{Attributes: map[string]schema1.Attribute{
@@ -714,6 +730,11 @@ func issuerItemFromProto(ctx context.Context, crud *tf.Crud[*v1alpha1.Issuer, *I
 		item.AccountClientId = types.StringNull()
 	} else {
 		item.AccountClientId = types.StringValue(e.AccountClientId)
+	}
+	if e.AccountAudienceId == "" {
+		item.AccountAudienceId = types.StringNull()
+	} else {
+		item.AccountAudienceId = types.StringValue(e.AccountAudienceId)
 	}
 	if e.PreferredDomainId == "" {
 		item.PreferredDomainId = types.StringNull()

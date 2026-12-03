@@ -251,7 +251,8 @@ resource "authwise_issuer_preferred_binding" "login" {
 
 ### Read-Only
 
-- `account_client_id` (String)
+- `account_audience_id` (String) The issuer's account audience (`a-…`), named `urn:authwise:account`: a built-in audience kit creates with the issuer and deletes with it (kit#1069). It holds only the account page's client, so a token from the account page names it and no product's audience. It shows in `authwise_audiences`; it is kit's, so it is not managed here.
+- `account_client_id` (String) The account page's client (`c-…`): the public PKCE client the issuer's account page signs in with. kit creates it with the issuer, in the issuer's account audience, and deletes it with the issuer (kit#1069).
 - `bindings` (Attributes List) (see [below for nested schema](#nestedatt--bindings))
 - `domain_name` (String) The hostname of the issuer's first binding; empty when it has none.
 - `issuer_id` (String) Server-assigned resource id — the last segment of `name`, and what other resources' `*_id` attributes take.

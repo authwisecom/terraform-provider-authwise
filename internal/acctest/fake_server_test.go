@@ -426,17 +426,19 @@ func (f *fakeIdentityServer) CreateIssuer(ctx context.Context, in *identitypb.Cr
 	if p := in.GetIssuer().GetPreferredDomainId(); p != "" && p != domainID {
 		return nil, status.Errorf(codes.InvalidArgument, "preferred_domain_id: %s is not one of this issuer's domains", p)
 	}
+	if err := admitAccountFieldsOnCreate(in.GetIssuer()); err != nil {
+		return nil, err
+	}
 	i := proto.Clone(in.GetIssuer()).(*corepb.Issuer)
 	i.Name = name
 	i.DomainId, i.Path, i.DomainName, i.PreferredDomainId, i.PreferredBindingId, i.Bindings = "", "", "", "", "", nil
-	// account_client_id is kit's to set (kit#827); a value sent is ignored.
-	i.AccountClientId = ""
 	st, err := objectStatus(i.GetStatus())
 	if err != nil {
 		return nil, err
 	}
 	i.Status = st
 	f.issuers[name] = i
+	f.createAccountPageLocked(i)
 	if domainID != "" {
 		f.bindLocked(name, domainID, path)
 	}
@@ -468,6 +470,9 @@ func (f *fakeIdentityServer) PatchIssuer(ctx context.Context, in *identitypb.Pat
 			existing.PreferredBindingId = in.GetIssuer().GetPreferredBindingId()
 		case "config":
 			if err := f.admitSelectorLocked(tenantOf(in.GetName()), in.GetIssuer().GetConfig().GetMultiRealmProviderSelector()); err != nil {
+				return nil, err
+			}
+			if err := admitAccountClientOverride(in.GetIssuer().GetConfig(), stored.GetConfig()); err != nil {
 				return nil, err
 			}
 			existing.Config = proto.Clone(in.GetIssuer().GetConfig()).(*corepb.IssuerConfig)
@@ -526,6 +531,9 @@ func (f *fakeIdentityServer) DeleteIssuer(ctx context.Context, in *identitypb.De
 				"issuer %q is in use by endpoint %s (auth.kit_token.issuer)", in.GetName(), name)
 		}
 	}
+	issuer := f.issuers[in.GetName()]
+	delete(f.clients, in.GetName()+"/applications/"+issuer.GetAccountClientId())
+	delete(f.audiences, in.GetName()+"/audiences/"+issuer.GetAccountAudienceId())
 	delete(f.issuers, in.GetName())
 	// Bindings cascade from the issuer (kit#911).
 	for _, b := range f.bindingsOfLocked(in.GetName()) {
@@ -552,6 +560,10 @@ func (f *fakeIdentityServer) CreateAudience(ctx context.Context, in *identitypb.
 	if err := admitAudienceConfig(in.GetAudience().GetConfig()); err != nil {
 		return nil, err
 	}
+	if strings.HasPrefix(in.GetAudience().GetDisplayName(), accountAudiencePrefix) {
+		return nil, status.Errorf(codes.InvalidArgument,
+			"display_name: names starting %q are reserved for the audiences kit creates", accountAudiencePrefix)
+	}
 	a := proto.Clone(in.GetAudience()).(*corepb.Audience)
 	st, err := objectStatus(a.GetStatus())
 	if err != nil {
@@ -560,20 +572,6 @@ func (f *fakeIdentityServer) CreateAudience(ctx context.Context, in *identitypb.
 	a.Status = st
 	a.Name = in.GetParent() + "/audiences/" + f.nextID("a")
 	f.audiences[a.GetName()] = a
-	// The issuer's first audience enables its account page (kit#827): kit
-	// creates the Account Security client, which needs an audience, and
-	// sets the issuer's account_client_id.
-	if i, ok := f.issuers[in.GetParent()]; ok && i.GetAccountClientId() == "" {
-		c := &corepb.Application{
-			Name:                    in.GetParent() + "/applications/" + f.nextID("c"),
-			DisplayName:             "Account Security",
-			AudienceId:              a.GetName()[strings.LastIndex(a.GetName(), "/")+1:],
-			GrantTypes:              []string{"authorization_code", "refresh_token"},
-			TokenEndpointAuthMethod: "none",
-		}
-		f.clients[c.GetName()] = c
-		i.AccountClientId = c.GetName()[strings.LastIndex(c.GetName(), "/")+1:]
-	}
 	return proto.Clone(a).(*corepb.Audience), nil
 }
 
@@ -584,6 +582,9 @@ func (f *fakeIdentityServer) PatchAudience(ctx context.Context, in *identitypb.P
 	existing, ok := f.audiences[in.GetName()]
 	if !ok {
 		return nil, status.Errorf(codes.NotFound, "audience %q not found", in.GetName())
+	}
+	if f.isAccountAudienceLocked(in.GetName()) {
+		return f.patchAccountAudienceLocked(existing, in)
 	}
 	for _, path := range in.GetUpdateMask().GetPaths() {
 		switch path {
@@ -617,6 +618,10 @@ func (f *fakeIdentityServer) DeleteAudience(ctx context.Context, in *identitypb.
 	f.recordAuth(ctx)
 	if _, ok := f.audiences[in.GetName()]; !ok {
 		return nil, status.Errorf(codes.NotFound, "audience %q not found", in.GetName())
+	}
+	if f.isAccountAudienceLocked(in.GetName()) {
+		return nil, status.Errorf(codes.FailedPrecondition,
+			"audience %s is the issuer's account audience: kit owns it, and it is deleted with the issuer", lastSegment(in.GetName()))
 	}
 	delete(f.audiences, in.GetName())
 	return &emptypb.Empty{}, nil
