@@ -78,6 +78,7 @@ FEATURES:
 
 NOTES:
 
+* Built with Go 1.27.5 (devops#184); the release binaries ship with it.
 * The descriptions of `skip_if_device_trusted` say what each value means on
   the floor and on a rule.
 * apis v0.86.0 to v0.90.0 also bring kit 1.99.0's two organization-realm
