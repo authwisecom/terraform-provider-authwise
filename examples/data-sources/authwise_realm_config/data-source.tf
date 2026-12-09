@@ -18,9 +18,11 @@ data "authwise_realm_config" "this" {
     secret_ref = { name = authwise_secret.turnstile.name }
   }
 
-  # Send the welcome message once to a person who signs up themselves.
+  # Send the welcome message once to a person who signs up themselves, and
+  # end their sign-up with an offer to add a passkey or authenticator app.
   signup = {
-    welcome_message = true
+    welcome_message     = true
+    offer_second_factor = true
   }
 }
 

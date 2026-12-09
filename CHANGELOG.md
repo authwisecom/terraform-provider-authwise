@@ -68,6 +68,14 @@ UPGRADING:
     reads it back as unset, so that update shows on every plan. Upgrade kit
     first, or leave the attribute out until you do.
 
+FEATURES:
+
+* **`authwise_realm.config`'s `signup.offer_second_factor` (tf#92, SF2,
+  kit#1085, apis v0.97.0).** On, the realm ends a person's own sign-up, and
+  the acceptance of an invitation, with an offer to add a passkey or an
+  authenticator app, which they may skip. Made once per account. Off by
+  default. Set it through `data.authwise_realm_config`'s `signup` block.
+
 NOTES:
 
 * The descriptions of `skip_if_device_trusted` say what each value means on

@@ -56,7 +56,8 @@ data "authwise_realm_config" "signup" {
   }
 
   signup = {
-    welcome_message = true
+    welcome_message     = true
+    offer_second_factor = true
   }
 }
 
@@ -91,7 +92,7 @@ resource "authwise_realm" "signup" {
 						return fmt.Errorf("bot_protection on the row = %v", bp)
 					case len(c.GetSms().GetAllowedRegions()) != 2 || c.GetSms().GetSendsPerPrefixPerHour() != 50:
 						return fmt.Errorf("sms on the row = %v", c.GetSms())
-					case !c.GetSignup().GetWelcomeMessage():
+					case !c.GetSignup().GetWelcomeMessage() || !c.GetSignup().GetOfferSecondFactor():
 						return fmt.Errorf("signup on the row = %v", c.GetSignup())
 					}
 				}

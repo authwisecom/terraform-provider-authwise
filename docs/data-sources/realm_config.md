@@ -36,9 +36,11 @@ data "authwise_realm_config" "this" {
     secret_ref = { name = authwise_secret.turnstile.name }
   }
 
-  # Send the welcome message once to a person who signs up themselves.
+  # Send the welcome message once to a person who signs up themselves, and
+  # end their sign-up with an offer to add a passkey or authenticator app.
   signup = {
-    welcome_message = true
+    welcome_message     = true
+    offer_second_factor = true
   }
 }
 
@@ -155,6 +157,7 @@ Optional:
 
 Optional:
 
+- `offer_second_factor` (Boolean) End this realm's sign-up with an offer to add a passkey or an authenticator app, which the person may skip (kit#1085). Made once per account, after a sign-up by the person's own action or an accepted invitation, and only where the realm lets a person enroll one of those two factors alone; never a text message. A skip is final. Default false.
 - `welcome_message` (Boolean) Send the `welcome` catalog message once to a person whose account this realm created by their own action: sign-up by form (after the address is proven, when the realm requires that), first sign-in through a federated provider, or accepting an invitation. Never for an account an administrator or SCIM creates, and never twice: the send is recorded on the account. Default false. Takes effect on kit 1.87.0 or later.
 
 
