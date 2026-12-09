@@ -21,6 +21,7 @@ Builds a InteractiveClientConfig config and exposes its google.protobuf.Any enco
 - `allowed_redirect_uris` (List of String) The redirect URIs /authorize accepts for this application.
 - `cors` (String) The browser origins allowed to call kit for this application. `cors` as the protojson encoding of CorsConfig.
 - `flow_integration_config` (String) The endpoint kit calls during this application's login flow. `flow_integration_config` as the protojson encoding of IntegrationConfig.
+- `id_token_signed_response_alg` (String) The algorithm that signs this application's ID tokens, the OpenID Connect registration field of the same name: one of its issuer's `signing_algorithms` (PQ3, kit#129). Unset is the issuer's default, the first in its list. kit refuses a name not in the issuer's list at apply. The application must accept the algorithm first. An algorithm just added to the issuer's list can be chosen five minutes after that apply.
 - `interaction_forward_uri` (String)
 - `refresh_token_absolute_expire_seconds` (Number) Hard cap on a refresh token family in seconds, set once when the family is created and never extended. Unset takes the value from the layer above.
 - `refresh_token_expire_seconds` (Number) Refresh token idle lifetime in seconds: it slides forward on every rotation. Unset takes the value from the layer above.

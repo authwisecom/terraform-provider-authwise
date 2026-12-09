@@ -49,3 +49,45 @@ resource "authwise_issuer_domain_binding" "mcp" {
   issuer_id = authwise_issuer.mcp.issuer_id
   domain_id = authwise_domain.mcp.domain_id
 }
+
+# Moving one application to ES256 (PQ3), in applies at least five minutes
+# apart. First, make sure the application and every API that validates its
+# audience's tokens accept ES256.
+#
+# 1. Add ES256 behind RS256. RS256 stays the default for every other token.
+#    kit creates the ES256 keys and publishes them in the issuer's JWKS.
+data "authwise_issuer_config" "signing" {
+  signing_algorithms = ["RS256", "ES256"]
+}
+
+resource "authwise_issuer" "signing" {
+  config = data.authwise_issuer_config.signing.json
+}
+
+# 2. Five minutes or more after step 1, move one audience's access tokens
+#    and one application's ID tokens. Sooner, kit refuses and says when.
+data "authwise_audience_config" "orders" {
+  access_token_signing_alg = "ES256"
+}
+
+resource "authwise_audience" "orders" {
+  issuer_id    = authwise_issuer.signing.issuer_id
+  display_name = "https://orders.example.com"
+  config       = data.authwise_audience_config.orders.json
+}
+
+data "authwise_interactive_client_config" "orders" {
+  allowed_redirect_uris        = ["https://orders.example.com/callback"]
+  id_token_signed_response_alg = "ES256"
+}
+
+resource "authwise_application" "orders" {
+  issuer_id    = authwise_issuer.signing.issuer_id
+  display_name = "Orders"
+  audience_id  = authwise_audience.orders.audience_id
+  grant_types  = ["authorization_code", "refresh_token"]
+  config       = data.authwise_interactive_client_config.orders.any
+}
+
+# To go back, unset the two choices and apply, then take ES256 off the list.
+# kit refuses to drop an algorithm an audience or application still names.

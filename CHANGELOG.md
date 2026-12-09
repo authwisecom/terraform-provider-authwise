@@ -70,11 +70,29 @@ UPGRADING:
 
 FEATURES:
 
+* **Token signing algorithms (tf#91, PQ3, kit#129, apis v0.98.0).** Three
+  config fields, each left out by default, so an existing configuration plans
+  no change and every token stays RS256:
+  * `authwise_issuer.config`'s `signing_algorithms`: the issuer's ordered
+    list, `RS256` and `ES256`. The first signs by default.
+  * `authwise_audience.config`'s `access_token_signing_alg`, and
+    `authwise_application.config`'s `id_token_signed_response_alg` (through
+    `data.authwise_interactive_client_config`): one of the issuer's list,
+    for that audience's access tokens or that application's ID tokens.
+  * kit lets an algorithm be chosen, or made the first, only five minutes
+    after its keys are created, and refuses dropping one that an audience
+    or application still names. Moving an application therefore takes two
+    applies, and going back takes two in the other order. The
+    `authwise_issuer_config` example walks through it.
+  * Needs kit vTBD (this train's release, the first with kit#129's
+    signing path). An earlier kit refuses `ES256`.
+
 * **`authwise_realm.config`'s `signup.offer_second_factor` (tf#92, SF2,
   kit#1085, apis v0.97.0).** On, the realm ends a person's own sign-up, and
   the acceptance of an invitation, with an offer to add a passkey or an
   authenticator app, which they may skip. Made once per account. Off by
   default. Set it through `data.authwise_realm_config`'s `signup` block.
+  Needs kit vTBD (this train's release, the first with kit#1085).
 
 NOTES:
 

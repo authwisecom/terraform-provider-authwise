@@ -6,7 +6,7 @@ toolchain go1.27.5
 
 require (
 	git.authwise.com/authwise/api-client-support v0.4.1
-	git.authwise.com/authwise/apis v0.97.0
+	git.authwise.com/authwise/apis v0.98.0
 	github.com/activatedio/tfinfra v0.0.28
 	github.com/hashicorp/terraform-plugin-framework v1.19.0
 	github.com/hashicorp/terraform-plugin-framework-jsontypes v0.2.0

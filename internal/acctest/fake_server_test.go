@@ -65,6 +65,11 @@ type fakeIdentityServer struct {
 	scopePerms map[string]map[string]bool
 	audiences  map[string]*corepb.Audience
 	clients    map[string]*corepb.Application
+	// signingKeys is when each issuer's algorithms got their keys, and
+	// signingLead kit's publication lead (fake_signing_test.go): zero
+	// admits a choice at once.
+	signingKeys map[string]map[string]time.Time
+	signingLead time.Duration
 	// clientSecrets are the created rows. Like kit's they hold no
 	// credential: the secret exists on the wire only in the create response.
 	clientSecrets map[string]*corepb.ApplicationSecret
@@ -410,6 +415,9 @@ func (f *fakeIdentityServer) CreateIssuer(ctx context.Context, in *identitypb.Cr
 	if err := admitCimd(in.GetIssuer().GetConfig().GetCimd()); err != nil {
 		return nil, err
 	}
+	if err := admitSigningList(in.GetIssuer().GetConfig()); err != nil {
+		return nil, err
+	}
 	// kit#911: an issuer may exist with no binding; domain_id (and path)
 	// on create is a convenience that makes its first one, refused like
 	// any bind.
@@ -438,6 +446,7 @@ func (f *fakeIdentityServer) CreateIssuer(ctx context.Context, in *identitypb.Cr
 	}
 	i.Status = st
 	f.issuers[name] = i
+	f.recordSigningKeysLocked(name, i.GetConfig().GetSigningAlgorithms())
 	f.createAccountPageLocked(i)
 	if domainID != "" {
 		f.bindLocked(name, domainID, path)
@@ -475,6 +484,12 @@ func (f *fakeIdentityServer) PatchIssuer(ctx context.Context, in *identitypb.Pat
 			if err := admitAccountClientOverride(in.GetIssuer().GetConfig(), stored.GetConfig()); err != nil {
 				return nil, err
 			}
+			if err := admitSigningList(in.GetIssuer().GetConfig()); err != nil {
+				return nil, err
+			}
+			if err := f.admitSigningListChangeLocked(in.GetName(), stored.GetConfig(), in.GetIssuer().GetConfig()); err != nil {
+				return nil, err
+			}
 			existing.Config = proto.Clone(in.GetIssuer().GetConfig()).(*corepb.IssuerConfig)
 		case "preferred_domain_id":
 			// Deprecated (kit#911): resolved to the issuer's binding on
@@ -502,6 +517,7 @@ func (f *fakeIdentityServer) PatchIssuer(ctx context.Context, in *identitypb.Pat
 		return nil, err
 	}
 	f.issuers[in.GetName()] = existing
+	f.recordSigningKeysLocked(in.GetName(), existing.GetConfig().GetSigningAlgorithms())
 	return f.renderIssuerLocked(existing), nil
 }
 
@@ -560,6 +576,9 @@ func (f *fakeIdentityServer) CreateAudience(ctx context.Context, in *identitypb.
 	if err := admitAudienceConfig(in.GetAudience().GetConfig()); err != nil {
 		return nil, err
 	}
+	if err := f.admitSigningChoiceLocked(in.GetParent(), audienceSigningPath, in.GetAudience().GetConfig().GetAccessTokenSigningAlg()); err != nil {
+		return nil, err
+	}
 	if strings.HasPrefix(in.GetAudience().GetDisplayName(), accountAudiencePrefix) {
 		return nil, status.Errorf(codes.InvalidArgument,
 			"display_name: names starting %q are reserved for the audiences kit creates", accountAudiencePrefix)
@@ -594,6 +613,10 @@ func (f *fakeIdentityServer) PatchAudience(ctx context.Context, in *identitypb.P
 			existing.Labels = in.GetAudience().GetLabels()
 		case "config":
 			if err := admitAudienceConfig(in.GetAudience().GetConfig()); err != nil {
+				return nil, err
+			}
+			issuer, _, _ := strings.Cut(in.GetName(), "/audiences/")
+			if err := f.admitSigningChoiceLocked(issuer, audienceSigningPath, in.GetAudience().GetConfig().GetAccessTokenSigningAlg()); err != nil {
 				return nil, err
 			}
 			existing.Config = in.GetAudience().GetConfig()
@@ -647,6 +670,9 @@ func (f *fakeIdentityServer) CreateApplication(ctx context.Context, in *identity
 		return nil, err
 	}
 	if err := admitClient(c); err != nil {
+		return nil, err
+	}
+	if err := f.admitClientSigningLocked(in.GetParent(), c.GetConfig()); err != nil {
 		return nil, err
 	}
 	c.Name = in.GetParent() + "/applications/" + f.nextID("c")
@@ -709,6 +735,10 @@ func (f *fakeIdentityServer) PatchApplication(ctx context.Context, in *identityp
 		case "post_logout_redirect_uris":
 			existing.PostLogoutRedirectUris = in.GetApplication().GetPostLogoutRedirectUris()
 		case "config":
+			issuer, _, _ := strings.Cut(in.GetName(), "/applications/")
+			if err := f.admitClientSigningLocked(issuer, in.GetApplication().GetConfig()); err != nil {
+				return nil, err
+			}
 			existing.Config = in.GetApplication().GetConfig()
 		case "labels":
 			existing.Labels = in.GetApplication().GetLabels()

@@ -44,6 +44,10 @@ func InteractiveClientConfigDataSourceSchema() schema.Schema {
 				MarkdownDescription: "The endpoint kit calls during this application's login flow. `flow_integration_config` as the protojson encoding of IntegrationConfig.",
 				Optional:            true,
 			},
+			"id_token_signed_response_alg": schema.StringAttribute{
+				MarkdownDescription: "The algorithm that signs this application's ID tokens, the OpenID Connect registration field of the same name: one of its issuer's `signing_algorithms` (PQ3, kit#129). Unset is the issuer's default, the first in its list. kit refuses a name not in the issuer's list at apply. The application must accept the algorithm first. An algorithm just added to the issuer's list can be chosen five minutes after that apply.",
+				Optional:            true,
+			},
 			"interaction_forward_uri": schema.StringAttribute{Optional: true},
 			"refresh_token_absolute_expire_seconds": schema.Int64Attribute{
 				MarkdownDescription: "Hard cap on a refresh token family in seconds, set once when the family is created and never extended. Unset takes the value from the layer above.",
@@ -72,6 +76,7 @@ type InteractiveClientConfigModel struct {
 	RefreshTokenExpireSeconds         types.Int64          `tfsdk:"refresh_token_expire_seconds"`
 	RefreshTokenAbsoluteExpireSeconds types.Int64          `tfsdk:"refresh_token_absolute_expire_seconds"`
 	RequireConsent                    types.Bool           `tfsdk:"require_consent"`
+	IdTokenSignedResponseAlg          types.String         `tfsdk:"id_token_signed_response_alg"`
 	Any                               jsontypes.Normalized `tfsdk:"any"`
 }
 
@@ -83,6 +88,7 @@ func NewInteractiveClientConfigModel() *InteractiveClientConfigModel {
 		Any:                               jsontypes.NewNormalizedNull(),
 		Cors:                              jsontypes.NewNormalizedNull(),
 		FlowIntegrationConfig:             jsontypes.NewNormalizedNull(),
+		IdTokenSignedResponseAlg:          types.StringNull(),
 		InteractionForwardUri:             types.StringNull(),
 		RefreshTokenAbsoluteExpireSeconds: types.Int64Null(),
 		RefreshTokenExpireSeconds:         types.Int64Null(),
@@ -118,6 +124,7 @@ func (m *InteractiveClientConfigModel) ToProto(ctx context.Context) (*v1alpha1.I
 	out.RefreshTokenExpireSeconds = int32(m.RefreshTokenExpireSeconds.ValueInt64())
 	out.RefreshTokenAbsoluteExpireSeconds = int32(m.RefreshTokenAbsoluteExpireSeconds.ValueInt64())
 	out.RequireConsent = m.RequireConsent.ValueBool()
+	out.IdTokenSignedResponseAlg = m.IdTokenSignedResponseAlg.ValueString()
 	return out, diags
 }
 

@@ -50,6 +50,7 @@ resource "authwise_audience" "orders" {
 
 - `access_token_claim_scopes` (List of String) The OpenID Connect scopes whose claims kit also writes into this audience's access tokens, so an API that validates the bearer can see who called without a userinfo round trip. Any of `profile`, `email` and `phone`, each at most once; kit refuses anything else, or a repeat, at apply. Default empty: the access token carries no profile claims. A claim is copied only when the grant includes its scope, so the access token carries what the ID token for the same grant carries for those scopes, never more.
 - `access_token_expire_seconds` (Number) Access token lifetime in seconds. Unset takes the value from the layer above (tenant, issuer, audience, client).
+- `access_token_signing_alg` (String) The algorithm that signs this audience's access tokens: one of its issuer's `signing_algorithms` (PQ3, kit#129). Unset is the issuer's default, the first in its list. kit refuses a name not in the issuer's list at apply. Every API that validates these tokens must accept the algorithm first. An algorithm just added to the issuer's list can be chosen five minutes after that apply.
 - `authorization` (Attributes) (see [below for nested schema](#nestedatt--authorization))
 - `cors` (Attributes) The browser origins allowed to call kit. (see [below for nested schema](#nestedatt--cors))
 - `flow_integration_config` (Attributes) The endpoint kit calls during the login flow. (see [below for nested schema](#nestedatt--flow_integration_config))

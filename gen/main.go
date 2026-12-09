@@ -864,6 +864,7 @@ func main() {
 							"refresh_token_absolute_expire_seconds": "Hard cap on a refresh token family in seconds, set once when the family is created and never extended. Unset takes the value from the layer above.",
 							"cors":                                  "The browser origins allowed to call kit for this application.",
 							"flow_integration_config":               "The endpoint kit calls during this application's login flow.",
+							"id_token_signed_response_alg":          "The algorithm that signs this application's ID tokens, the OpenID Connect registration field of the same name: one of its issuer's `signing_algorithms` (PQ3, kit#129). Unset is the issuer's default, the first in its list. kit refuses a name not in the issuer's list at apply. The application must accept the algorithm first. An algorithm just added to the issuer's list can be chosen five minutes after that apply.",
 							"require_consent":                       "Make /authorize ask the person to approve this application for the scopes it requests. Default false. `prompt=consent` asks regardless, so this is the floor, not the switch.",
 						},
 					},
