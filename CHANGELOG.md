@@ -94,6 +94,12 @@ FEATURES:
   default. Set it through `data.authwise_realm_config`'s `signup` block.
   Needs kit vTBD (this train's release, the first with kit#1085).
 
+SECURITY:
+
+* golang.org/x/net v0.64.0, for GO-2026-7051 (CPU exhaustion in IDNA
+  processing), which earlier builds call. `govulncheck -mode=binary`
+  finds no called advisory in the release binaries.
+
 NOTES:
 
 * Built with Go 1.27.5 (devops#184); the release binaries ship with it.
