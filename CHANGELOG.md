@@ -1,4 +1,4 @@
-## 0.39.0 (Unreleased)
+## 0.39.0 (December 11, 2026)
 
 BREAKING CHANGES:
 
@@ -32,7 +32,7 @@ BREAKING CHANGES:
 UPGRADING:
 
 * **Every issuer has its account page's own audience; `config.account_client_id`
-  is deprecated (tf#90, kit#1069, apis v0.95.0).** From the kit release with
+  is deprecated (tf#90, kit#1069, apis v0.95.0).** From kit v1.101.0, the first with
   kit#1069, kit creates an audience named `urn:authwise:account` and the
   account page's client in it together with the issuer, and deletes them
   with it. Before, the client sat in the issuer's first audience.
@@ -84,7 +84,7 @@ FEATURES:
     or application still names. Moving an application therefore takes two
     applies, and going back takes two in the other order. The
     `authwise_issuer_config` example walks through it.
-  * Needs kit vTBD (this train's release, the first with kit#129's
+  * Needs kit v1.101.0 (the first with kit#129's
     signing path). An earlier kit refuses `ES256`.
 
 * **`authwise_realm.config`'s `signup.offer_second_factor` (tf#92, SF2,
@@ -92,7 +92,7 @@ FEATURES:
   the acceptance of an invitation, with an offer to add a passkey or an
   authenticator app, which they may skip. Made once per account. Off by
   default. Set it through `data.authwise_realm_config`'s `signup` block.
-  Needs kit vTBD (this train's release, the first with kit#1085).
+  Needs kit v1.101.0 (the first with kit#1085).
 
 SECURITY:
 
@@ -102,6 +102,10 @@ SECURITY:
 
 NOTES:
 
+* **Release train 2026.12.2. Pairs with kit v1.101.0 and apis v0.98.0.**
+  The SAML switches need kit v1.100.0 or later. The account page's own
+  audience (kit#1069), signing algorithms and `offer_second_factor` need
+  v1.101.0.
 * Built with Go 1.27.5 (devops#184); the release binaries ship with it.
 * The descriptions of `skip_if_device_trusted` say what each value means on
   the floor and on a rule.
