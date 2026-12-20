@@ -3,7 +3,7 @@
 BREAKING CHANGES:
 
 * **kit allows one sign-up realm per issuer, and it must be the issuer's
-  default target (tf#94, kit#1148).** The rule is kit's, from kit v1.110.0. The
+  default target (tf#94, kit#1148).** The rule is kit's, from kit v1.110.1. The
   provider has no new field: it shows kit's refusal at apply, in kit's own
   words, naming the issuer and the realms.
   * A realm can't turn on `provisioning.self_signup` while an issuer that
@@ -22,7 +22,7 @@ BREAKING CHANGES:
 
 NOTES:
 
-* **Release train 2026.12.8. Pairs with kit v1.110.0 and apis v0.98.0.**
+* **Release train 2026.12.8. Pairs with kit v1.110.1 and apis v0.98.0.**
   No provider change needs a newer kit: on an earlier kit, the saves above
   are accepted as before.
 
