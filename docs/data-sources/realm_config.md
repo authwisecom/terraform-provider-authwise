@@ -121,7 +121,7 @@ Optional:
 - `provisioning_integration_config` (Attributes) (see [below for nested schema](#nestedatt--provisioning--provisioning_integration_config))
 - `require_email_verification` (Boolean)
 - `scim` (Boolean) Let the realm's `authwise_scim_connection`s create users: with it off, a directory's create is refused (403) and only existing users are updated. Default false. kit 1.90.0 or later; an earlier kit refuses it set.
-- `self_signup` (Boolean)
+- `self_signup` (Boolean) Let a person create their own account in this realm. An issuer has at most one realm with self sign-up, and it is the issuer's `multi_realm_provider_selector.default_target` (kit#1148); kit refuses a save that would break this, and its error names the issuer and the other realm.
 
 <a id="nestedatt--provisioning--password_validators"></a>
 ### Nested Schema for `provisioning.password_validators`

@@ -275,6 +275,9 @@ func (f *fakeIdentityServer) PatchRealm(ctx context.Context, in *identitypb.Patc
 			if err := f.admitRealmConfigLocked(in.GetRealm()); err != nil {
 				return nil, err
 			}
+			if err := f.admitSignupRealmLocked(&corepb.Realm{Name: existing.GetName(), Config: in.GetRealm().GetConfig()}); err != nil {
+				return nil, err
+			}
 			existing.Config = in.GetRealm().GetConfig()
 		case "config.authentication":
 			// kit merges a nested path on its own and refuses one whose
@@ -425,6 +428,9 @@ func (f *fakeIdentityServer) CreateIssuer(ctx context.Context, in *identitypb.Cr
 	if domainID == "" && path != "" {
 		return nil, status.Error(codes.InvalidArgument, "path: set only with domain_id, which makes the issuer's first binding")
 	}
+	if err := f.admitSignupIssuerLocked("", in.GetIssuer().GetConfig()); err != nil {
+		return nil, err
+	}
 	name := in.GetParent() + "/issuers/" + f.nextID("i")
 	if domainID != "" {
 		if err := f.admitBindingLocked(name, domainID, path); err != nil {
@@ -479,6 +485,9 @@ func (f *fakeIdentityServer) PatchIssuer(ctx context.Context, in *identitypb.Pat
 			existing.PreferredBindingId = in.GetIssuer().GetPreferredBindingId()
 		case "config":
 			if err := f.admitSelectorLocked(tenantOf(in.GetName()), in.GetIssuer().GetConfig().GetMultiRealmProviderSelector()); err != nil {
+				return nil, err
+			}
+			if err := f.admitSignupIssuerLocked(in.GetName(), in.GetIssuer().GetConfig()); err != nil {
 				return nil, err
 			}
 			if err := admitAccountClientOverride(in.GetIssuer().GetConfig(), stored.GetConfig()); err != nil {

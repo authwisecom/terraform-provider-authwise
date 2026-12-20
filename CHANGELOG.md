@@ -1,3 +1,25 @@
+## 0.40.0 (Unreleased)
+
+BREAKING CHANGES:
+
+* **kit allows one sign-up realm per issuer, and it must be the issuer's
+  default target (tf#94, kit#1148).** The rule is kit's, from kit vTBD. The
+  provider has no new field: it shows kit's refusal at apply, in kit's own
+  words, naming the issuer and the realms.
+  * A realm can't turn on `provisioning.self_signup` while an issuer that
+    serves it has a different `default_target`, or already has another
+    realm with self sign-up.
+  * An issuer's `multi_realm_provider_selector` can't serve two or more
+    realms with self sign-up, or one that isn't its `default_target`.
+  * Only a save that touches `config` is checked; kit never refuses at
+    start-up or upgrade, and never refuses a delete. Where an issuer
+    already breaks the rule, sign-in goes on working, but kit refuses that
+    issuer's next `config` change, and turning on self sign-up in any of
+    its realms, until it is fixed.
+  * To move sign-up from realm A to realm B, use two applies. First turn it
+    off in A and point `default_target` at B, then turn it on in B. In one
+    apply, B is saved before the issuer, so kit refuses it.
+
 ## 0.39.0 (December 11, 2026)
 
 BREAKING CHANGES:
