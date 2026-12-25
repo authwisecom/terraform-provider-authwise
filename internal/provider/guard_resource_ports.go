@@ -222,13 +222,37 @@ func (r *guardResourceResource) Update(ctx context.Context, req resource.UpdateR
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	every := everyPortOf(req.Plan.Raw)
-	storePorts(ctx, out.State.Raw, every, &resp.State, &resp.Diagnostics)
-	if limited := limitedTo(resp.State.Raw); every && limited != "" {
-		// Set elsewhere between the plan and this apply.
-		resp.Diagnostics.AddAttributeError(path.Root(everyPortAttribute), "the resource is limited to ports",
-			"every_port is true, and the resource is now limited to "+limited+": they were set outside Terraform after this plan was made. Plan again.")
+	storePorts(ctx, out.State.Raw, everyPortOf(req.Plan.Raw), &resp.State, &resp.Diagnostics)
+	portsSincePlan(ctx, req, resp)
+}
+
+// portsSincePlan answers for ports changed outside Terraform between the
+// plan and this update. The update did not name them, so it is saved, and
+// Terraform would report the difference as a bug in the provider. Where the
+// configuration holds the ports, that is an error: they are not what it
+// says. Where it does not, it is a warning, and the state keeps the planned
+// ports until the next refresh reads the new ones.
+func portsSincePlan(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+
+	planned, now := objectAttributes(req.Plan.Raw)[portsAttribute], limitedTo(resp.State.Raw)
+	if resp.Diagnostics.HasError() || !planned.IsFullyKnown() || limitedTo(req.Plan.Raw) == now {
+		return
 	}
+	is := "open on every port"
+	if now != "" {
+		is = "limited to " + now
+	}
+	ports, every := portsAndEvery(ctx, req.Config, &resp.Diagnostics)
+	if !ports.IsNull() || every.ValueBool() {
+		resp.Diagnostics.AddAttributeError(path.Root(portsAttribute), "ports changed after this plan was made",
+			"The resource is now "+is+", which is not what this configuration says: its ports were changed outside Terraform after this plan was made. The rest of the update was saved. Plan again to put the ports back.")
+		return
+	}
+	resp.Diagnostics.AddAttributeWarning(path.Root(portsAttribute), "ports changed after this plan was made",
+		"The resource is now "+is+": its ports were changed outside Terraform after this plan was made, or the plan did not refresh. The update was saved and did not touch them. The next refresh reads them into the state.")
+	attrs := objectAttributes(resp.State.Raw)
+	attrs[portsAttribute] = planned
+	resp.State.Raw = tftypes.NewValue(resp.State.Raw.Type(), attrs)
 }
 
 func (r *guardResourceResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

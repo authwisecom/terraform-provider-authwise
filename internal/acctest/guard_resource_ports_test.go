@@ -496,3 +496,60 @@ func TestAccGuardResourcePorts_NodeLacksCapability(t *testing.T) {
 		},
 	})
 }
+
+// The console changes the ports between the plan and an apply that changes
+// only the name: the name is saved, and no one sees "provider produced
+// inconsistent result".
+func TestAccGuardResourcePorts_ChangedSincePlan(t *testing.T) {
+
+	t.Parallel()
+	postgres, https := only(rule("tcp", 5432, 5432)), only(rule("tcp", 443, 443))
+
+	for name, tc := range map[string]struct {
+		lines string
+		// before is what the server has at plan, and raced at apply.
+		before, raced *guardpb.ResourcePorts
+		// want is the error; empty for an apply that succeeds.
+		want string
+		// after is what the next apply leaves.
+		after *guardpb.ResourcePorts
+	}{
+		"not configured, changed": {before: postgres, raced: https, after: https},
+		"not configured, opened":  {before: postgres, raced: nil, after: nil},
+		"not configured, limited": {before: nil, raced: https, after: https},
+		"configured, changed":     {lines: portsPostgres, before: postgres, raced: https, want: `now\s+limited\s+to\s+tcp\s+443.*Plan\s+again`, after: postgres},
+		"configured, opened":      {lines: portsPostgres, before: postgres, raced: nil, want: `now\s+open\s+on\s+every\s+port.*Plan\s+again`, after: postgres},
+		"every port, limited":     {lines: everyPort, before: nil, raced: https, want: `now\s+limited\s+to\s+tcp\s+443.*Plan\s+again`, after: nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			h := newHarness(t)
+			race := func(set func(*guardpb.Resource)) func() {
+				return h.guardPorts(func(p *fakeGuardPorts) { p.race = set })
+			}
+			raced := resource.TestStep{
+				PreConfig: race(func(r *guardpb.Resource) { r.Ports = tc.raced }),
+				Config:    h.portsConfig("renamed", tc.lines),
+			}
+			if tc.want != "" {
+				raced.ExpectError = regexp.MustCompile(`(?s)` + tc.want)
+			} else {
+				raced.Check = resource.ComposeAggregateTestCheckFunc(h.serverPorts(tc.raced), h.lastWrite(nil))
+			}
+			resource.Test(t, resource.TestCase{
+				ProtoV6ProviderFactories: protoFactories(),
+				Steps: []resource.TestStep{
+					{Config: h.portsConfig("db", tc.lines)},
+					{PreConfig: h.consoleSetsPorts(tc.before), Config: h.portsConfig("db", tc.lines)},
+					raced,
+					{
+						PreConfig: race(nil),
+						Config:    h.portsConfig("renamed", tc.lines),
+						Check: resource.ComposeAggregateTestCheckFunc(h.serverPorts(tc.after),
+							resource.TestCheckResourceAttr(portsAddr, "display_name", "renamed")),
+					},
+				},
+			})
+		})
+	}
+}

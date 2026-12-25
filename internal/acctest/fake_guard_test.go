@@ -505,6 +505,9 @@ func (f *fakeGuardServer) PatchResource(ctx context.Context, in *guardpb.PatchRe
 	if !ok {
 		return nil, status.Errorf(codes.NotFound, "resource %q not found", in.GetName())
 	}
+	if f.ports.race != nil {
+		f.ports.race(r)
+	}
 	next := proto.Clone(r).(*guardpb.Resource)
 	if err := applyMask(next, in.GetResource(), in.GetUpdateMask().GetPaths()); err != nil {
 		return nil, err

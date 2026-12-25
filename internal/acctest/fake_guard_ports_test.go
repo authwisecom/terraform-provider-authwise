@@ -20,6 +20,9 @@ type fakeGuardPorts struct {
 	refuseDelete bool
 	// lacksCapability is the node that does not report permit-ports.
 	lacksCapability string
+	// race is run on each resource just before an update of it, as a
+	// console's write between the plan and the apply.
+	race func(*guardpb.Resource)
 	// writes are the ports each write named: nil for one that named none.
 	writes []*guardpb.ResourcePorts
 }
