@@ -1,4 +1,4 @@
-## 0.41.0 (Unreleased)
+## 0.41.0 (December 25, 2026)
 
 FEATURES:
 
@@ -20,6 +20,9 @@ FEATURES:
     argument is set, because the new resource would give every port. The
     provider cannot see `-replace`, `terraform taint` or
     `replace_triggered_by`, so set `ports` before using those.
+  * After importing a resource that is open on every port, a configuration
+    with `every_port = true` plans one change, which records it and changes
+    nothing on the server.
 * **`auth_issuer` runs Terraform with your own `awctl auth login` (tf#96).**
   Set it, or `AUTHWISE_AUTH_ISSUER`, to the issuer you signed in to. Since
   awctl v0.12.0 each login is kept in a file named for its issuer, and the
@@ -38,7 +41,9 @@ FEATURES:
 
 NOTES:
 
-* **`ports` needs guard-control v0.42.0**, and an agent that reports
+* **Release train 2026.12.11. Pairs with kit v1.116.0 and apis v0.106.0.**
+  `ports` also needs guard-control v0.42.0 or later, as below.
+* **`ports` needs guard-control v0.42.0 or later**, and an agent that reports
   `permit-ports` on every node that serves the resource. An older
   guard-control refuses an update that sets ports, and saves nothing of it.
   In a create it ignores them and serves every port, so the provider reads

@@ -277,6 +277,68 @@ func TestAccGuardResourcePorts_Import(t *testing.T) {
 	})
 }
 
+// An import cannot see that the configuration claims every_port, so the first
+// plan records it, and the server's ports stay as they are. A configuration
+// that says nothing of ports plans no change.
+func TestAccGuardResourcePorts_ImportOpen(t *testing.T) {
+
+	t.Parallel()
+	everyPath := tfjsonpath.New("every_port")
+	for name, tc := range map[string]struct {
+		lines string
+		first plancheck.PlanCheck
+		every knownvalue.Check
+	}{
+		"every_port": {everyPort, updates, knownvalue.Bool(true)},
+		"neither":    {"", noChange, knownvalue.Null()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			h := newHarness(t)
+			network := h.providerConfig() + guardTenantHCL + `
+resource "authwise_guard_network" "office" {
+  tenant_id = local.guard_tenant_id
+}
+`
+			resource.Test(t, resource.TestCase{
+				ProtoV6ProviderFactories: protoFactories(),
+				Steps: []resource.TestStep{
+					{Config: h.portsConfig("db", tc.lines)},
+					{
+						// Out of the state, and still on the server.
+						Config: network + `
+removed {
+  from = authwise_guard_resource.db
+  lifecycle { destroy = false }
+}
+`,
+						Check: h.serverPorts(nil),
+					},
+					{
+						Config: h.portsConfig("db", tc.lines) + `
+data "authwise_guard_resources" "all" {
+  tenant_id  = local.guard_tenant_id
+  network_id = authwise_guard_network.office.guard_network_id
+}
+
+import {
+  to = authwise_guard_resource.db
+  id = data.authwise_guard_resources.all.guard_resources[0].name
+}
+`,
+						ConfigPlanChecks: inPlan(tc.first, plancheck.ExpectKnownValue(portsAddr, everyPath, tc.every)),
+						Check:            h.serverPorts(nil),
+					},
+					{
+						Config:           h.portsConfig("db", tc.lines),
+						ConfigPlanChecks: inPlan(plancheck.ExpectEmptyPlan()),
+					},
+				},
+			})
+		})
+	}
+}
+
 func TestAccGuardResourcePorts_DataSources(t *testing.T) {
 
 	t.Parallel()
