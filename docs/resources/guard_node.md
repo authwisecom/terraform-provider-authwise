@@ -59,7 +59,6 @@ output "gateway_auth_code" {
 - `ephemeral` (Boolean)
 - `guard_node_id` (String) Server-assigned resource id — the last segment of `name`, and what other resources' `*_id` attributes take.
 - `last_seen_at` (String) `last_seen_at` as an RFC 3339 timestamp.
-- `last_seen_place` (String) `last_seen_place` as the protojson encoding of Place.
 - `name` (String) Full resource name; serves as the Terraform ID.
 - `node_groups` (List of String)
 - `owner_id` (String)

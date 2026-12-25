@@ -36,7 +36,6 @@ A server's node in a Guard network, registered ahead of time. Created without a 
 - `guard_node_id` (String) Server-assigned resource id — the last segment of `name`, and what other resources' `*_id` attributes take.
 - `labels` (Map of String)
 - `last_seen_at` (String)
-- `last_seen_place` (String)
 - `network_id` (String)
 - `node_groups` (List of String)
 - `owner_id` (String)

@@ -10,7 +10,6 @@ import (
 	guardpb "git.authwise.com/authwise/apis/authwise/guardcontrol/v1alpha1"
 	"git.authwise.com/authwise/terraform-provider-authwise/internal/generated"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
-	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	dsschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -42,7 +41,6 @@ import (
 const (
 	guardResourceTypeName      = "authwise_guard_resource"
 	guardResourcesTypeName     = "authwise_guard_resources"
-	guardResourcesAttribute    = "guard_resources"
 	portsAttribute             = "ports"
 	everyPortAttribute         = "every_port"
 	portProtocolAttribute      = "protocol"
@@ -56,7 +54,7 @@ const (
 	portProtocolDescription    = "`tcp` or `udp`."
 	portFromDescription        = "The first port, 1 to 65535."
 	portToDescription          = "The last port, 1 to 65535. For a single port, the same as `from`."
-	portsResourceDescription   = "The only ports a grant of the resource gives: 1 to 16 rules, each with `protocol` (`tcp` or `udp`), `from` and `to` (1 to 65535, both included; for a single port, the same). Ping still passes; every other protocol does not. Needs guard-control " + guardPortsMinimumVersion + " and, on every node that serves the resource, an agent that reports the capability `permit-ports`.\n\n  Left out, Terraform does not manage the ports: a new resource gives every port, and an existing one keeps the ports it has, whoever set them, with a warning in the plan. **Removing `ports` therefore opens nothing.** To open every port, set `every_port = true`. Conflicts with `every_port`."
+	portsResourceDescription   = "The only ports a grant of the resource gives: 1 to 16 rules, each with `protocol` (`tcp` or `udp`), `from` and `to` (1 to 65535, both included; for a single port, the same). Ping still passes; every other protocol does not. Needs guard-control " + guardPortsMinimumVersion + " and, on every node that serves the resource, an agent that reports the capability `permit-ports`.\n\n  Left out, Terraform does not manage the ports: a new resource gives every port, and an existing one keeps the ports it has, whoever set them, with a warning in the plan. **Removing `ports` therefore opens nothing.** To open every port, set `every_port = true`. Conflicts with `every_port`.\n\n  A change that replaces a limited resource (`kind`, `translated`, `network_id` or `tenant_id`) is refused while neither `ports` nor `every_port` is set, because the new resource would give every port. **The provider cannot see `terraform apply -replace`, `terraform taint` or `replace_triggered_by`:** before using one of those on a resource limited outside Terraform, set `ports`, or the new resource gives every port."
 	everyPortDescription       = "Set to `true` to hold the resource open on every protocol and port, removing any `ports` it has. It is the only way Terraform clears `ports`. Only `true`, or left out. Conflicts with `ports`."
 	guardPortsConflictSummary  = "ports and every_port are both set"
 	guardPortsConflictDetail   = "They say opposite things. Keep ports to limit the resource to them, or every_port = true to open every port."
@@ -538,112 +536,27 @@ func (everyPortOnlyTrue) ValidateBool(_ context.Context, req validator.BoolReque
 			"To leave the ports as they are, remove every_port.")
 }
 
-// guardResourceDataSource is a generated data source of Guard resources,
-// one or a list, with ports typed.
-type guardResourceDataSource struct {
-	inner datasource.DataSource
+// typedPortsDataSources gives the Guard resource data sources typed ports.
+var typedPortsDataSources = map[string]reshape{
+	guardResourceTypeName:  typedPorts,
+	guardResourcesTypeName: typedPorts.in("guard_resources"),
 }
 
-// typeResourcePorts wraps the Guard resource data sources among factories.
-func typeResourcePorts(ctx context.Context, factories []func() datasource.DataSource) []func() datasource.DataSource {
-
-	out := make([]func() datasource.DataSource, 0, len(factories))
-	for _, factory := range factories {
-		resp := &datasource.MetadataResponse{}
-		factory().Metadata(ctx, datasource.MetadataRequest{ProviderTypeName: providerTypeName}, resp)
-		if resp.TypeName == guardResourceTypeName || resp.TypeName == guardResourcesTypeName {
-			inner := factory
-			factory = func() datasource.DataSource { return &guardResourceDataSource{inner: inner()} }
+var typedPorts = reshape{
+	schema: func(attrs map[string]dsschema.Attribute) {
+		attrs[portsAttribute] = dsschema.SetNestedAttribute{
+			Computed:            true,
+			MarkdownDescription: portsReadDescription,
+			NestedObject: dsschema.NestedAttributeObject{Attributes: map[string]dsschema.Attribute{
+				portProtocolAttribute: dsschema.StringAttribute{Computed: true, MarkdownDescription: portProtocolDescription},
+				portFromAttribute:     dsschema.Int64Attribute{Computed: true, MarkdownDescription: portFromDescription},
+				portToAttribute:       dsschema.Int64Attribute{Computed: true, MarkdownDescription: portToDescription},
+			}},
 		}
-		out = append(out, factory)
-	}
-	return out
-}
-
-func (d *guardResourceDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
-	d.inner.Metadata(ctx, req, resp)
-}
-
-func (d *guardResourceDataSource) Schema(ctx context.Context, req datasource.SchemaRequest, resp *datasource.SchemaResponse) {
-	d.inner.Schema(ctx, req, resp)
-	attrs := resp.Schema.Attributes
-	if list, ok := attrs[guardResourcesAttribute].(dsschema.ListNestedAttribute); ok {
-		attrs = list.NestedObject.Attributes
-	}
-	attrs[portsAttribute] = dsschema.SetNestedAttribute{
-		Computed:            true,
-		MarkdownDescription: portsReadDescription,
-		NestedObject: dsschema.NestedAttributeObject{Attributes: map[string]dsschema.Attribute{
-			portProtocolAttribute: dsschema.StringAttribute{Computed: true, MarkdownDescription: portProtocolDescription},
-			portFromAttribute:     dsschema.Int64Attribute{Computed: true, MarkdownDescription: portFromDescription},
-			portToAttribute:       dsschema.Int64Attribute{Computed: true, MarkdownDescription: portToDescription},
-		}},
-	}
-}
-
-func (d *guardResourceDataSource) Configure(ctx context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
-	if inner, ok := d.inner.(datasource.DataSourceWithConfigure); ok {
-		inner.Configure(ctx, req, resp)
-	}
-}
-
-func (d *guardResourceDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
-
-	inner := &datasource.SchemaResponse{}
-	d.inner.Schema(ctx, datasource.SchemaRequest{}, inner)
-	innerType, ok := inner.Schema.Type().TerraformType(ctx).(tftypes.Object)
-	config := objectAttributes(req.Config.Raw)
-	if !ok || config == nil {
-		resp.Diagnostics.AddError("cannot read the configuration", "the data source's configuration is not a known object")
-		return
-	}
-	// The one attribute whose type differs is read only, so null here.
-	changed := portsAttribute
-	if _, list := innerType.AttributeTypes[guardResourcesAttribute]; list {
-		changed = guardResourcesAttribute
-	}
-	config[changed] = tftypes.NewValue(innerType.AttributeTypes[changed], nil)
-
-	raw := tftypes.NewValue(innerType, config)
-	out := &datasource.ReadResponse{State: tfsdk.State{Schema: inner.Schema, Raw: tftypes.NewValue(innerType, nil)}}
-	d.inner.Read(ctx, datasource.ReadRequest{Config: tfsdk.Config{Schema: inner.Schema, Raw: raw}}, out)
-	resp.Diagnostics.Append(out.Diagnostics...)
-	attrs := objectAttributes(out.State.Raw)
-	if resp.Diagnostics.HasError() || attrs == nil {
-		return
-	}
-
-	outer := resp.State.Schema.Type().TerraformType(ctx).(tftypes.Object) //nolint:forcetypeassert // a schema's type is an object
-	var err error
-	if changed == portsAttribute {
-		attrs[changed], err = portsFromJSON(attrs[changed])
-	} else {
-		attrs[changed], err = listedPortsFromJSON(attrs[changed], outer.AttributeTypes[changed])
-	}
-	if err != nil {
-		portsShapeError(&resp.Diagnostics, err)
-		return
-	}
-	resp.State.Raw = tftypes.NewValue(outer, attrs)
-}
-
-// listedPortsFromJSON is portsFromJSON in each element of a list.
-func listedPortsFromJSON(list tftypes.Value, typ tftypes.Type) (tftypes.Value, error) {
-
-	var elems []tftypes.Value
-	if err := list.As(&elems); err != nil {
-		return list, err
-	}
-	elem := typ.(tftypes.List).ElementType //nolint:forcetypeassert // guard_resources is a list
-	out := make([]tftypes.Value, 0, len(elems))
-	for _, e := range elems {
-		attrs := objectAttributes(e)
+	},
+	value: func(attrs map[string]tftypes.Value) error {
 		ports, err := portsFromJSON(attrs[portsAttribute])
-		if err != nil {
-			return list, err
-		}
 		attrs[portsAttribute] = ports
-		out = append(out, tftypes.NewValue(elem, attrs))
-	}
-	return tftypes.NewValue(typ, out), nil
+		return err
+	},
 }

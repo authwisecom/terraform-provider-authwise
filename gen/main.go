@@ -689,8 +689,10 @@ func main() {
 					"enrollment_key", "trusted_issuer_rule", "ephemeral", "enforcing", "enforcement", "pq_exchange", "last_seen_place"),
 				withVolatile("node_groups", "capabilities", "enforcing", "enforcement", "pq_exchange", "last_seen_place"),
 				withSensitive("auth_code"),
-				// last_seen_place's coordinates are optional doubles, which
-				// a generated attribute has no type for: JSON.
+				// last_seen_place is taken out again, on the resource and the
+				// data sources, in internal/provider/guard_node_place.go: a
+				// device's location does not belong in state. JSON only because
+				// its optional doubles have no generated type.
 				withJSON("config", "last_seen_place")),
 			// Node groups (train 2026.11.GFK.1, GUARD_KUBERNETES.md §7): a
 			// named set of a network's nodes that grants and serving name as

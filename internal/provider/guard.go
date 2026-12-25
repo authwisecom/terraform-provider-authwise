@@ -338,7 +338,7 @@ func (d *guardDataSource) Read(ctx context.Context, req datasource.ReadRequest, 
 const guardNodeTypeName = "authwise_guard_node"
 
 func newGuardNodeResource() resource.Resource {
-	return &keepOnceResource{inner: generated.NewNodeResource(), attrs: []string{"auth_code"}}
+	return &keepOnceResource{inner: &placelessNodeResource{inner: generated.NewNodeResource()}, attrs: []string{"auth_code"}}
 }
 
 // keepOnceResource carries attrs across reads: guard-control returns them

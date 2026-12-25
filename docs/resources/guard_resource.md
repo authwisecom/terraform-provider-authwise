@@ -59,7 +59,9 @@ resource "authwise_guard_resource" "orders_db" {
 - `labels` (Map of String)
 - `ports` (Set of Object) The only ports a grant of the resource gives: 1 to 16 rules, each with `protocol` (`tcp` or `udp`), `from` and `to` (1 to 65535, both included; for a single port, the same). Ping still passes; every other protocol does not. Needs guard-control v0.42.0 and, on every node that serves the resource, an agent that reports the capability `permit-ports`.
 
-  Left out, Terraform does not manage the ports: a new resource gives every port, and an existing one keeps the ports it has, whoever set them, with a warning in the plan. **Removing `ports` therefore opens nothing.** To open every port, set `every_port = true`. Conflicts with `every_port`. (see [below for nested schema](#nestedatt--ports))
+  Left out, Terraform does not manage the ports: a new resource gives every port, and an existing one keeps the ports it has, whoever set them, with a warning in the plan. **Removing `ports` therefore opens nothing.** To open every port, set `every_port = true`. Conflicts with `every_port`.
+
+  A change that replaces a limited resource (`kind`, `translated`, `network_id` or `tenant_id`) is refused while neither `ports` nor `every_port` is set, because the new resource would give every port. **The provider cannot see `terraform apply -replace`, `terraform taint` or `replace_triggered_by`:** before using one of those on a resource limited outside Terraform, set `ports`, or the new resource gives every port. (see [below for nested schema](#nestedatt--ports))
 - `published_name` (String)
 - `translated` (Boolean)
 

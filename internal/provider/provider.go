@@ -387,7 +387,7 @@ func newFactorResource() resource.Resource {
 // DataSources implements provider.Provider with the generated constructors
 // plus the hand-written ones.
 func (p *AuthwiseProvider) DataSources(ctx context.Context) []func() datasource.DataSource {
-	return guardDataSourceWrap(ctx, append(append(typeResourcePorts(ctx, describeSignInProviderDataSources(ctx, generated.DataSources())), newSecretDataSource, newRealmAuthenticationContextSchemaDataSource, newGuardAllowedRelayPoolsDataSource, newInstallStatusDataSource), configJSONDataSources()...))
+	return guardDataSourceWrap(ctx, append(append(reshapeDataSources(ctx, describeSignInProviderDataSources(ctx, generated.DataSources()), typedPortsDataSources, placelessDataSources), newSecretDataSource, newRealmAuthenticationContextSchemaDataSource, newGuardAllowedRelayPoolsDataSource, newInstallStatusDataSource), configJSONDataSources()...))
 }
 
 // Functions implements provider.ProviderWithFunctions: the config data

@@ -24,8 +24,8 @@ FEATURES:
   read `ports`. Not set, it is every port.
 * `authwise_guard_network` reads `require_pq_exchange`,
   `pq_exchange_available`, `pq_exchange_turned_on` and
-  `pq_exchange_unable_nodes`, and `authwise_guard_node` reads `pq_exchange`
-  and `last_seen_place` (JSON). All are read only, on the data sources too.
+  `pq_exchange_unable_nodes`, and `authwise_guard_node` reads `pq_exchange`.
+  All are read only, on the data sources too.
 
 NOTES:
 
