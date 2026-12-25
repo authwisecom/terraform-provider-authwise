@@ -6,6 +6,7 @@ package provider
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"os"
 
@@ -63,6 +64,7 @@ type authwiseProviderModel struct {
 	ClientID      types.String `tfsdk:"client_id"`
 	ClientSecret  types.String `tfsdk:"client_secret"`
 	Audience      types.String `tfsdk:"audience"`
+	AuthIssuer    types.String `tfsdk:"auth_issuer"`
 	Insecure      types.Bool   `tfsdk:"insecure"`
 
 	// Scope identifier defaults; per-resource attributes override them.
@@ -103,7 +105,7 @@ func (p *AuthwiseProvider) Schema(_ context.Context, _ provider.SchemaRequest, r
 			},
 			"token_url": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "OAuth2 token endpoint for the client_credentials grant, e.g. `https://auth.example.authwise.io/oauth/token`. Falls back to `AUTHWISE_TOKEN_URL`. It must be `https://`: plain `http://` would send the client secret unencrypted, and is refused unless `insecure = true`. When unset (with `client_id`), the provider uses the local awctl credential store instead.",
+				MarkdownDescription: "OAuth2 token endpoint for the client_credentials grant, e.g. `https://auth.example.authwise.io/oauth/token`. Falls back to `AUTHWISE_TOKEN_URL`. It must be `https://`: plain `http://` would send the client secret unencrypted, and is refused unless `insecure = true`. To sign in as yourself instead, set `auth_issuer`.",
 			},
 			"client_id": schema.StringAttribute{
 				Optional:            true,
@@ -117,6 +119,11 @@ func (p *AuthwiseProvider) Schema(_ context.Context, _ provider.SchemaRequest, r
 			"audience": schema.StringAttribute{
 				Optional:            true,
 				MarkdownDescription: "OAuth2 audience passed to the token endpoint. Falls back to `AUTHWISE_AUDIENCE`.",
+			},
+			authIssuerAttr: schema.StringAttribute{
+				Optional: true,
+				MarkdownDescription: "Sign in as yourself: the issuer you signed in to with `awctl auth login --issuer <issuer>` (awctl v0.12.0 or later), e.g. `https://auth.example.authwise.io`. The provider uses that login, and only that one, and renews it as awctl does. Falls back to `" + authIssuerEnv + "`. " +
+					"Not with `token_url`, `client_id` or `client_secret`. It must be `https://` unless `insecure = true`.",
 			},
 			"insecure": schema.BoolAttribute{
 				Optional:            true,
@@ -148,19 +155,34 @@ func (p *AuthwiseProvider) Schema(_ context.Context, _ provider.SchemaRequest, r
 	}
 }
 
-// bearerServiceFor selects the token source via the shared support
-// library: the client_credentials grant when fully configured, otherwise
-// the local awctl credential store as the development fallback. Partial
-// client credentials are an error naming the gaps.
+// bearerServiceFor selects the token source: awctl's login for auth_issuer,
+// the client_credentials grant when fully configured, or, with neither, the
+// single login file awctl wrote before v0.12.0. Both together, or partial
+// client credentials, are an error.
 func bearerServiceFor(config authwiseProviderModel) (bearer.Service, error) {
 
-	svc, err := supportcreds.Select(supportcreds.SelectParams{
+	params := supportcreds.SelectParams{
 		TokenURL:     stringOr(config.TokenURL, "AUTHWISE_TOKEN_URL"),
 		ClientID:     stringOr(config.ClientID, "AUTHWISE_CLIENT_ID"),
 		ClientSecret: stringOr(config.ClientSecret, "AUTHWISE_CLIENT_SECRET"),
 		Audience:     stringOr(config.Audience, "AUTHWISE_AUDIENCE"),
-		Hint:         "no valid credentials: run `awctl auth login` for the local development store, or set token_url, client_id, and client_secret (or the AUTHWISE_TOKEN_URL / AUTHWISE_CLIENT_ID / AUTHWISE_CLIENT_SECRET environment variables)",
-	})
+		Hint:         "no credentials: to sign in as yourself, run `awctl auth login --issuer <issuer>` and set auth_issuer (or AUTHWISE_AUTH_ISSUER) to the same issuer; for automation, set token_url, client_id, and client_secret (or the AUTHWISE_TOKEN_URL / AUTHWISE_CLIENT_ID / AUTHWISE_CLIENT_SECRET environment variables)",
+	}
+
+	if config.AuthIssuer.IsUnknown() {
+		return nil, errors.New("auth_issuer is not known until apply, so it is not clear who is signing in: give it as a value known at plan")
+	}
+	if issuer := stringOr(config.AuthIssuer, authIssuerEnv); issuer != "" {
+		if params.TokenURL != "" || params.ClientID != "" || params.ClientSecret != "" {
+			return nil, errors.New("auth_issuer signs in as you, and token_url, client_id and client_secret sign in as an application: set one or the other, counting the AUTHWISE_* environment variables")
+		}
+		if err := checkAuthIssuer(config.Insecure.ValueBool(), issuer); err != nil {
+			return nil, err
+		}
+		return newAwctlLogin(issuer)
+	}
+
+	svc, err := supportcreds.Select(params)
 	if err != nil {
 		return nil, fmt.Errorf("%w; set the provider attributes or the AUTHWISE_* environment variables", err)
 	}
@@ -220,8 +242,8 @@ func (p *AuthwiseProvider) Configure(ctx context.Context, req provider.Configure
 
 	bearerService, err := bearerServiceFor(config)
 	if err != nil {
-		resp.Diagnostics.AddAttributeError(path.Root("client_id"),
-			"incomplete client_credentials configuration", err.Error())
+		resp.Diagnostics.AddError(
+			"cannot tell how to sign in", err.Error())
 		return
 	}
 

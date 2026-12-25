@@ -7,8 +7,8 @@ provider "authwise" {
   issuer_id = "i-01"
 
   # Client credentials, for CI and automation; each falls back to its
-  # AUTHWISE_* environment variable. Omit all of them to use the local
-  # `awctl auth login` credential store instead.
+  # AUTHWISE_* environment variable. To run as yourself, set
+  # auth_issuer to the issuer you gave `awctl auth login`, in their place.
   token_url     = "https://auth.example.authwise.com/oauth/token"
   client_id     = "c-terraform"
   client_secret = var.authwise_client_secret

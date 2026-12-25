@@ -43,10 +43,25 @@ without any of them in the configuration:
 | `client_id` | `AUTHWISE_CLIENT_ID` |
 | `client_secret` | `AUTHWISE_CLIENT_SECRET` |
 | `audience` | `AUTHWISE_AUDIENCE` |
+| `auth_issuer` | `AUTHWISE_AUTH_ISSUER` |
 | `guard_endpoint` | `AUTHWISE_GUARD_ENDPOINT` |
 
-With no client credentials at all, the provider uses the local `awctl auth
-login` credential store instead, which suits interactive use.
+### Your own sign-in
+
+To run Terraform as yourself, sign in with awctl (v0.12.0 or later) and name
+the same issuer to the provider, in place of the client credentials:
+
+```sh
+awctl auth login --issuer https://auth.example.authwise.com
+export AUTHWISE_AUTH_ISSUER=https://auth.example.authwise.com   # or auth_issuer
+terraform plan
+```
+
+The provider uses awctl's login for that issuer and no other, and renews it
+as awctl does. When there is none, or it has expired, the error gives the
+command to run. If a write is refused with `STEP_UP_REQUIRED`, sign in again
+with `--acr-values` and the values the refusal names. Setting `auth_issuer`
+together with client credentials is an error.
 
 ### CI: a service account
 

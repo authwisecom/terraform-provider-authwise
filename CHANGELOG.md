@@ -20,6 +20,15 @@ FEATURES:
     argument is set, because the new resource would give every port. The
     provider cannot see `-replace`, `terraform taint` or
     `replace_triggered_by`, so set `ports` before using those.
+* **`auth_issuer` runs Terraform with your own `awctl auth login` (tf#96).**
+  Set it, or `AUTHWISE_AUTH_ISSUER`, to the issuer you signed in to. Since
+  awctl v0.12.0 each login is kept in a file named for its issuer, and the
+  provider went on reading the old single file, so it answered "no valid
+  credentials" to a person who had just signed in.
+  * Only the login for that issuer is used. One that names another issuer is
+    refused.
+  * Setting it together with client credentials is refused.
+  * With neither, the provider still reads the old `credentials.json`.
 * The data sources `authwise_guard_resource` and `authwise_guard_resources`
   read `ports`. Not set, it is every port.
 * `authwise_guard_network` reads `require_pq_exchange`,

@@ -37,8 +37,8 @@ provider "authwise" {
   issuer_id = "i-01"
 
   # Client credentials, for CI and automation; each falls back to its
-  # AUTHWISE_* environment variable. Omit all of them to use the local
-  # `awctl auth login` credential store instead.
+  # AUTHWISE_* environment variable. To run as yourself, set
+  # auth_issuer to the issuer you gave `awctl auth login`, in their place.
   token_url     = "https://auth.example.authwise.com/oauth/token"
   client_id     = "c-terraform"
   client_secret = var.authwise_client_secret
@@ -64,10 +64,25 @@ without any of them in the configuration:
 | `client_id` | `AUTHWISE_CLIENT_ID` |
 | `client_secret` | `AUTHWISE_CLIENT_SECRET` |
 | `audience` | `AUTHWISE_AUDIENCE` |
+| `auth_issuer` | `AUTHWISE_AUTH_ISSUER` |
 | `guard_endpoint` | `AUTHWISE_GUARD_ENDPOINT` |
 
-With no client credentials at all, the provider uses the local `awctl auth
-login` credential store instead, which suits interactive use.
+### Your own sign-in
+
+To run Terraform as yourself, sign in with awctl (v0.12.0 or later) and name
+the same issuer to the provider, in place of the client credentials:
+
+```sh
+awctl auth login --issuer https://auth.example.authwise.com
+export AUTHWISE_AUTH_ISSUER=https://auth.example.authwise.com   # or auth_issuer
+terraform plan
+```
+
+The provider uses awctl's login for that issuer and no other, and renews it
+as awctl does. When there is none, or it has expired, the error gives the
+command to run. If a write is refused with `STEP_UP_REQUIRED`, sign in again
+with `--acr-values` and the values the refusal names. Setting `auth_issuer`
+together with client credentials is an error.
 
 ### CI: a service account
 
@@ -282,6 +297,7 @@ and zero values must be left out rather than written.
 
 - `audience` (String) OAuth2 audience passed to the token endpoint. Falls back to `AUTHWISE_AUDIENCE`.
 - `audience_id` (String) Default audience identifier; per-resource `audience_id` attributes override it.
+- `auth_issuer` (String) Sign in as yourself: the issuer you signed in to with `awctl auth login --issuer <issuer>` (awctl v0.12.0 or later), e.g. `https://auth.example.authwise.io`. The provider uses that login, and only that one, and renews it as awctl does. Falls back to `AUTHWISE_AUTH_ISSUER`. Not with `token_url`, `client_id` or `client_secret`. It must be `https://` unless `insecure = true`.
 - `client_id` (String) OAuth2 client ID for the client_credentials grant. Falls back to `AUTHWISE_CLIENT_ID`.
 - `client_secret` (String, Sensitive) OAuth2 client secret. Falls back to `AUTHWISE_CLIENT_SECRET`.
 - `endpoint` (String) gRPC API endpoint, e.g. `api.example.authwise.io:443`. Falls back to `AUTHWISE_ENDPOINT`.
@@ -290,4 +306,4 @@ and zero values must be left out rather than written.
 - `issuer_id` (String) Default issuer identifier; per-resource `issuer_id` attributes override it.
 - `realm_id` (String) Default realm identifier; per-resource `realm_id` attributes override it.
 - `tenant_id` (String) Default tenant identifier used to compose AIP parents; per-resource `tenant_id` attributes override it.
-- `token_url` (String) OAuth2 token endpoint for the client_credentials grant, e.g. `https://auth.example.authwise.io/oauth/token`. Falls back to `AUTHWISE_TOKEN_URL`. It must be `https://`: plain `http://` would send the client secret unencrypted, and is refused unless `insecure = true`. When unset (with `client_id`), the provider uses the local awctl credential store instead.
+- `token_url` (String) OAuth2 token endpoint for the client_credentials grant, e.g. `https://auth.example.authwise.io/oauth/token`. Falls back to `AUTHWISE_TOKEN_URL`. It must be `https://`: plain `http://` would send the client secret unencrypted, and is refused unless `insecure = true`. To sign in as yourself instead, set `auth_issuer`.

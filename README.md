@@ -20,7 +20,7 @@ provider "authwise" {
   tenant_id = "t-1"                           # default scope for resources
 
   # Client credentials (CI / automation); falls back to AUTHWISE_* env.
-  # Omit all three to use the local `awctl auth login` credential store instead.
+  # To run as yourself, set auth_issuer in their place (see Authentication).
   token_url     = "https://auth.example.authwise.io/oauth/token"
   client_id     = "c-terraform"
   client_secret = var.authwise_client_secret
@@ -249,10 +249,13 @@ Two lanes, the same bearer credentials as awctl:
   service on `endpoint`, at central only. Replacing the secret rotates it,
   and the old one keeps working for `grace`. Destroying it does not revoke
   it: the tenancy service has no per-secret revoke.
-- **awctl store** — with no client credentials configured, the provider
-  reads the token stored by `awctl auth login`
-  (`~/.awctl.d/credentials/credentials.json`) — convenient for local
-  development.
+- **Your awctl login** — set `auth_issuer` (or `AUTHWISE_AUTH_ISSUER`) to the
+  issuer you gave `awctl auth login --issuer`. awctl v0.12.0 and later keeps
+  each login in a file named for its issuer
+  (`~/.awctl.d/credentials/<hash of the issuer>.json`), and the provider
+  reads that file alone and renews it under awctl's lock (tf#96). It can't be
+  set together with client credentials. With neither, the provider still
+  reads the single `credentials.json` that older versions of awctl wrote.
 
 ## Scope defaults
 

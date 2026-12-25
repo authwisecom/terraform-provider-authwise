@@ -70,6 +70,19 @@ func checkTokenURL(insecure bool, tokenURL string, diags *diag.Diagnostics) {
 	}
 }
 
+// checkAuthIssuer refuses an auth_issuer that is not https, except plain
+// http with insecure, as awctl does: the login renews through it.
+func checkAuthIssuer(insecure bool, issuer string) error {
+	u, err := url.Parse(issuer)
+	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+		return fmt.Errorf("auth_issuer %q must be an absolute https:// URL", issuer)
+	}
+	if u.Scheme == "http" && !insecure {
+		return fmt.Errorf("auth_issuer %q is plain http, which would send the login's tokens unencrypted. Use https://, or, for development on a network you trust, set insecure = true", issuer)
+	}
+	return nil
+}
+
 // targetHost is the host of a gRPC target: host:port, or dns:///host:port.
 func targetHost(target string) string {
 	t := strings.TrimPrefix(target, "dns:///")
