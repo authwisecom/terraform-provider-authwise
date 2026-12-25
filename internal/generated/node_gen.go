@@ -102,6 +102,11 @@ func NodeResourceSchema() schema.Schema {
 				MarkdownDescription: "`last_seen_at` as an RFC 3339 timestamp.",
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
+			"last_seen_place": schema.StringAttribute{
+				Computed:            true,
+				CustomType:          jsontypes.NormalizedType{},
+				MarkdownDescription: "`last_seen_place` as the protojson encoding of Place.",
+			},
 			"name": schema.StringAttribute{
 				Computed:            true,
 				MarkdownDescription: "Full resource name; serves as the Terraform ID.",
@@ -126,6 +131,10 @@ func NodeResourceSchema() schema.Schema {
 				Computed:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 				Validators:    []validator.String{stringvalidator.OneOf("PLATFORM_UNSPECIFIED", "PLATFORM_LINUX", "PLATFORM_MACOS", "PLATFORM_WINDOWS", "PLATFORM_IOS", "PLATFORM_MACOS_APP", "PLATFORM_KUBERNETES")},
+			},
+			"pq_exchange": schema.StringAttribute{
+				Computed:   true,
+				Validators: []validator.String{stringvalidator.OneOf("PQ_EXCHANGE_STATE_UNSPECIFIED", "PQ_EXCHANGE_STATE_ABLE", "PQ_EXCHANGE_STATE_UNABLE", "PQ_EXCHANGE_STATE_LEFT_OUT")},
 			},
 			"public_key": schema.StringAttribute{
 				Computed:      true,
@@ -192,6 +201,8 @@ type NodeModel struct {
 	Capabilities      types.List           `tfsdk:"capabilities"`
 	Enforcing         types.Bool           `tfsdk:"enforcing"`
 	Enforcement       types.String         `tfsdk:"enforcement"`
+	PqExchange        types.String         `tfsdk:"pq_exchange"`
+	LastSeenPlace     jsontypes.Normalized `tfsdk:"last_seen_place"`
 }
 
 // NewNodeModel returns a model with every attribute set to its typed null; collection types cannot be zero-valued.
@@ -212,11 +223,13 @@ func NewNodeModel() *NodeModel {
 		GuardNodeId:       types.StringNull(),
 		Labels:            types.MapNull(types.StringType),
 		LastSeenAt:        types.StringNull(),
+		LastSeenPlace:     jsontypes.NewNormalizedNull(),
 		Name:              types.StringNull(),
 		NetworkId:         types.StringNull(),
 		NodeGroups:        types.ListNull(types.StringType),
 		OwnerId:           types.StringNull(),
 		Platform:          types.StringNull(),
+		PqExchange:        types.StringNull(),
 		PublicKey:         types.StringNull(),
 		Region:            types.StringNull(),
 		Roles:             types.ListNull(types.StringType),
@@ -291,6 +304,17 @@ func (m *NodeModel) ToProto(ctx context.Context) (*v1alpha1.Node, diag.Diagnosti
 	}
 	if !m.Enforcement.IsNull() && !m.Enforcement.IsUnknown() {
 		out.Enforcement = v1alpha1.EnforcementState(v1alpha1.EnforcementState_value[m.Enforcement.ValueString()])
+	}
+	if !m.PqExchange.IsNull() && !m.PqExchange.IsUnknown() {
+		out.PqExchange = v1alpha1.PqExchangeState(v1alpha1.PqExchangeState_value[m.PqExchange.ValueString()])
+	}
+	if !m.LastSeenPlace.IsNull() && !m.LastSeenPlace.IsUnknown() {
+		v := &v1alpha1.Place{}
+		if err := protojson.Unmarshal([]byte(m.LastSeenPlace.ValueString()), v); err != nil {
+			diags.AddAttributeError(path.Root("last_seen_place"), "invalid Place JSON", err.Error())
+		} else {
+			out.LastSeenPlace = v
+		}
 	}
 	return out, diags
 }
@@ -427,6 +451,17 @@ func (m *NodeModel) FromProto(ctx context.Context, e *v1alpha1.Node) diag.Diagno
 		m.Enforcing = types.BoolValue(*e.Enforcing)
 	}
 	m.Enforcement = tf.EnumValue(m.Enforcement, int32(e.Enforcement), e.Enforcement.String())
+	m.PqExchange = tf.EnumValue(m.PqExchange, int32(e.PqExchange), e.PqExchange.String())
+	if e.LastSeenPlace == nil {
+		m.LastSeenPlace = jsontypes.NewNormalizedNull()
+	} else {
+		b, err := tf.ProtoJSON(e.LastSeenPlace)
+		if err != nil {
+			diags.AddError("cannot encode last_seen_place", err.Error())
+		} else {
+			m.LastSeenPlace = jsontypes.NewNormalizedValue(string(b))
+		}
+	}
 	return diags
 }
 
@@ -633,6 +668,10 @@ func NodeDataSourceSchema() schema1.Schema {
 				ElementType: types.StringType,
 			},
 			"last_seen_at": schema1.StringAttribute{Computed: true},
+			"last_seen_place": schema1.StringAttribute{
+				Computed:   true,
+				CustomType: jsontypes.NormalizedType{},
+			},
 			"name": schema1.StringAttribute{
 				MarkdownDescription: "Full resource name of the object to read.",
 				Required:            true,
@@ -642,10 +681,11 @@ func NodeDataSourceSchema() schema1.Schema {
 				Computed:    true,
 				ElementType: types.StringType,
 			},
-			"owner_id":   schema1.StringAttribute{Computed: true},
-			"platform":   schema1.StringAttribute{Computed: true},
-			"public_key": schema1.StringAttribute{Computed: true},
-			"region":     schema1.StringAttribute{Computed: true},
+			"owner_id":    schema1.StringAttribute{Computed: true},
+			"platform":    schema1.StringAttribute{Computed: true},
+			"pq_exchange": schema1.StringAttribute{Computed: true},
+			"public_key":  schema1.StringAttribute{Computed: true},
+			"region":      schema1.StringAttribute{Computed: true},
 			"roles": schema1.ListAttribute{
 				Computed:    true,
 				ElementType: types.StringType,
@@ -714,6 +754,8 @@ type NodeItemModel struct {
 	Capabilities      types.List           `tfsdk:"capabilities"`
 	Enforcing         types.Bool           `tfsdk:"enforcing"`
 	Enforcement       types.String         `tfsdk:"enforcement"`
+	PqExchange        types.String         `tfsdk:"pq_exchange"`
+	LastSeenPlace     jsontypes.Normalized `tfsdk:"last_seen_place"`
 }
 
 // NodeItemAttrTypes returns the attribute types of one guard_nodes list element.
@@ -734,10 +776,12 @@ func NodeItemAttrTypes() map[string]attr.Type {
 		"guard_node_id":        types.StringType,
 		"labels":               types.MapType{ElemType: types.StringType},
 		"last_seen_at":         types.StringType,
+		"last_seen_place":      jsontypes.NormalizedType{},
 		"name":                 types.StringType,
 		"node_groups":          types.ListType{ElemType: types.StringType},
 		"owner_id":             types.StringType,
 		"platform":             types.StringType,
+		"pq_exchange":          types.StringType,
 		"public_key":           types.StringType,
 		"region":               types.StringType,
 		"roles":                types.ListType{ElemType: types.StringType},
@@ -795,6 +839,10 @@ func NodeListDataSourceSchema() schema1.Schema {
 						ElementType: types.StringType,
 					},
 					"last_seen_at": schema1.StringAttribute{Computed: true},
+					"last_seen_place": schema1.StringAttribute{
+						Computed:   true,
+						CustomType: jsontypes.NormalizedType{},
+					},
 					"name": schema1.StringAttribute{
 						Computed:            true,
 						MarkdownDescription: "Full resource name.",
@@ -803,10 +851,11 @@ func NodeListDataSourceSchema() schema1.Schema {
 						Computed:    true,
 						ElementType: types.StringType,
 					},
-					"owner_id":   schema1.StringAttribute{Computed: true},
-					"platform":   schema1.StringAttribute{Computed: true},
-					"public_key": schema1.StringAttribute{Computed: true},
-					"region":     schema1.StringAttribute{Computed: true},
+					"owner_id":    schema1.StringAttribute{Computed: true},
+					"platform":    schema1.StringAttribute{Computed: true},
+					"pq_exchange": schema1.StringAttribute{Computed: true},
+					"public_key":  schema1.StringAttribute{Computed: true},
+					"region":      schema1.StringAttribute{Computed: true},
 					"roles": schema1.ListAttribute{
 						Computed:    true,
 						ElementType: types.StringType,
@@ -964,6 +1013,17 @@ func nodeItemFromProto(ctx context.Context, crud *tf.Crud[*v1alpha1.Node, *NodeM
 		item.Enforcing = types.BoolValue(*e.Enforcing)
 	}
 	item.Enforcement = tf.EnumValue(item.Enforcement, int32(e.Enforcement), e.Enforcement.String())
+	item.PqExchange = tf.EnumValue(item.PqExchange, int32(e.PqExchange), e.PqExchange.String())
+	if e.LastSeenPlace == nil {
+		item.LastSeenPlace = jsontypes.NewNormalizedNull()
+	} else {
+		b, err := tf.ProtoJSON(e.LastSeenPlace)
+		if err != nil {
+			diags.AddError("cannot encode last_seen_place", err.Error())
+		} else {
+			item.LastSeenPlace = jsontypes.NewNormalizedValue(string(b))
+		}
+	}
 	id, err := crud.IDFromName(e.Name)
 	if err != nil {
 		diags.AddError("unexpected guard_node name", err.Error())

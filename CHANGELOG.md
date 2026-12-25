@@ -1,3 +1,41 @@
+## 0.41.0 (Unreleased)
+
+FEATURES:
+
+* **`authwise_guard_resource` can be limited to ports (tf#95,
+  guard-control#156, apis v0.106.0).** Two new arguments:
+  * `ports`: the only ports a grant of the resource gives, 1 to 16 rules of
+    `protocol` (`tcp` or `udp`), `from` and `to`. A change made in the console
+    shows as drift.
+  * `every_port = true`: holds the resource open on every port, removing any
+    ports it has. The plan shows the ports that go. It is the only way the
+    provider clears ports.
+  * With neither, Terraform does not manage the ports. A new resource gives
+    every port, as before, and an existing one keeps what it has. **Upgrading
+    changes no ports, and removing the `ports` line opens nothing**: the plan
+    warns that the resource stays limited, and to what.
+  * `ports = []`, `every_port = false`, and both arguments together are
+    refused.
+  * A change that would replace a limited resource is refused when neither
+    argument is set, because the new resource would give every port. The
+    provider cannot see `-replace`, `terraform taint` or
+    `replace_triggered_by`, so set `ports` before using those.
+* The data sources `authwise_guard_resource` and `authwise_guard_resources`
+  read `ports`. Not set, it is every port.
+* `authwise_guard_network` reads `require_pq_exchange`,
+  `pq_exchange_available`, `pq_exchange_turned_on` and
+  `pq_exchange_unable_nodes`, and `authwise_guard_node` reads `pq_exchange`
+  and `last_seen_place` (JSON). All are read only, on the data sources too.
+
+NOTES:
+
+* **`ports` needs guard-control v0.42.0**, and an agent that reports
+  `permit-ports` on every node that serves the resource. An older
+  guard-control refuses an update that sets ports, and saves nothing of it.
+  In a create it ignores them and serves every port, so the provider reads
+  ports back after each write and fails the apply when they are missing. A
+  resource it was creating is deleted first.
+
 ## 0.40.0 (December 20, 2026)
 
 BREAKING CHANGES:

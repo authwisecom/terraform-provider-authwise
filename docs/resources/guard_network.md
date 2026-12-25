@@ -54,6 +54,10 @@ resource "authwise_guard_network" "office" {
 - `pool_capped_at` (String) `pool_capped_at` as an RFC 3339 timestamp.
 - `pool_killed` (Boolean)
 - `pool_killed_at` (String) `pool_killed_at` as an RFC 3339 timestamp.
+- `pq_exchange_available` (Boolean)
+- `pq_exchange_turned_on` (Boolean)
+- `pq_exchange_unable_nodes` (Number)
+- `require_pq_exchange` (Boolean)
 
 ## Import
 

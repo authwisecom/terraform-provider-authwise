@@ -98,6 +98,13 @@ func ResourceResourceSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{tf.RequiresReplaceIfConfigured(), stringplanmodifier.UseStateForUnknown()},
 				Validators:          []validator.String{tf.ReferenceID("n", "guard_network", "authwise_guard_network.<name>.guard_network_id")},
 			},
+			"ports": schema.StringAttribute{
+				Computed:            true,
+				CustomType:          jsontypes.NormalizedType{},
+				MarkdownDescription: "`ports` as the protojson encoding of ResourcePorts.",
+				Optional:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
 			"published_name": schema.StringAttribute{
 				Computed:      true,
 				Optional:      true,
@@ -173,6 +180,7 @@ type ResourceModel struct {
 	Translated        types.Bool           `tfsdk:"translated"`
 	PublishedName     types.String         `tfsdk:"published_name"`
 	VirtualAddress    types.String         `tfsdk:"virtual_address"`
+	Ports             jsontypes.Normalized `tfsdk:"ports"`
 }
 
 // NewResourceModel returns a model with every attribute set to its typed null; collection types cannot be zero-valued.
@@ -187,6 +195,7 @@ func NewResourceModel() *ResourceModel {
 		Labels:            types.MapNull(types.StringType),
 		Name:              types.StringNull(),
 		NetworkId:         types.StringNull(),
+		Ports:             jsontypes.NewNormalizedNull(),
 		PublishedName:     types.StringNull(),
 		ServingNodeGroups: types.ListNull(types.StringType),
 		ServingNodeIds:    types.ListNull(types.StringType),
@@ -258,6 +267,14 @@ func (m *ResourceModel) ToProto(ctx context.Context) (*v1alpha1.Resource, diag.D
 	}
 	out.PublishedName = m.PublishedName.ValueString()
 	out.VirtualAddress = m.VirtualAddress.ValueString()
+	if !m.Ports.IsNull() && !m.Ports.IsUnknown() {
+		v := &v1alpha1.ResourcePorts{}
+		if err := protojson.Unmarshal([]byte(m.Ports.ValueString()), v); err != nil {
+			diags.AddAttributeError(path.Root("ports"), "invalid ResourcePorts JSON", err.Error())
+		} else {
+			out.Ports = v
+		}
+	}
 	return out, diags
 }
 
@@ -383,6 +400,16 @@ func (m *ResourceModel) FromProto(ctx context.Context, e *v1alpha1.Resource) dia
 	} else {
 		m.VirtualAddress = types.StringValue(e.VirtualAddress)
 	}
+	if e.Ports == nil {
+		m.Ports = jsontypes.NewNormalizedNull()
+	} else {
+		b, err := tf.ProtoJSON(e.Ports)
+		if err != nil {
+			diags.AddError("cannot encode ports", err.Error())
+		} else {
+			m.Ports = jsontypes.NewNormalizedValue(string(b))
+		}
+	}
 	return diags
 }
 
@@ -424,6 +451,11 @@ func (m *ResourceModel) UpdateMask(ctx context.Context, prior *ResourceModel) []
 	}
 	if !m.PublishedName.Equal(prior.PublishedName) {
 		paths = append(paths, "published_name")
+	}
+	if !m.Ports.Equal(prior.Ports) {
+		if eq, _ := m.Ports.StringSemanticEquals(ctx, prior.Ports); !eq {
+			paths = append(paths, "ports")
+		}
 	}
 	return paths
 }
@@ -589,7 +621,11 @@ func ResourceDataSourceSchema() schema1.Schema {
 				MarkdownDescription: "Full resource name of the object to read.",
 				Required:            true,
 			},
-			"network_id":     schema1.StringAttribute{Computed: true},
+			"network_id": schema1.StringAttribute{Computed: true},
+			"ports": schema1.StringAttribute{
+				Computed:   true,
+				CustomType: jsontypes.NormalizedType{},
+			},
 			"published_name": schema1.StringAttribute{Computed: true},
 			"serving_node_groups": schema1.ListAttribute{
 				Computed:    true,
@@ -650,6 +686,7 @@ type ResourceItemModel struct {
 	Translated        types.Bool           `tfsdk:"translated"`
 	PublishedName     types.String         `tfsdk:"published_name"`
 	VirtualAddress    types.String         `tfsdk:"virtual_address"`
+	Ports             jsontypes.Normalized `tfsdk:"ports"`
 }
 
 // ResourceItemAttrTypes returns the attribute types of one guard_resources list element.
@@ -663,6 +700,7 @@ func ResourceItemAttrTypes() map[string]attr.Type {
 		"kind":                types.StringType,
 		"labels":              types.MapType{ElemType: types.StringType},
 		"name":                types.StringType,
+		"ports":               jsontypes.NormalizedType{},
 		"published_name":      types.StringType,
 		"serving_node_groups": types.ListType{ElemType: types.StringType},
 		"serving_node_ids":    types.ListType{ElemType: types.StringType},
@@ -721,6 +759,10 @@ func ResourceListDataSourceSchema() schema1.Schema {
 					"name": schema1.StringAttribute{
 						Computed:            true,
 						MarkdownDescription: "Full resource name.",
+					},
+					"ports": schema1.StringAttribute{
+						Computed:   true,
+						CustomType: jsontypes.NormalizedType{},
 					},
 					"published_name": schema1.StringAttribute{Computed: true},
 					"serving_node_groups": schema1.ListAttribute{
@@ -872,6 +914,16 @@ func resourceItemFromProto(ctx context.Context, crud *tf.Crud[*v1alpha1.Resource
 		item.VirtualAddress = types.StringNull()
 	} else {
 		item.VirtualAddress = types.StringValue(e.VirtualAddress)
+	}
+	if e.Ports == nil {
+		item.Ports = jsontypes.NewNormalizedNull()
+	} else {
+		b, err := tf.ProtoJSON(e.Ports)
+		if err != nil {
+			diags.AddError("cannot encode ports", err.Error())
+		} else {
+			item.Ports = jsontypes.NewNormalizedValue(string(b))
+		}
 	}
 	id, err := crud.IDFromName(e.Name)
 	if err != nil {

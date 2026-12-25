@@ -32,6 +32,7 @@ An application may be **translated**: clients are served `published_name` at `vi
 - `kind` (String)
 - `labels` (Map of String)
 - `network_id` (String)
+- `ports` (Attributes Set) The ports a grant of the resource gives, each a protocol and an inclusive range. Not set, it is every protocol and port. (see [below for nested schema](#nestedatt--ports))
 - `published_name` (String)
 - `serving_node_groups` (List of String)
 - `serving_node_ids` (List of String)
@@ -50,3 +51,13 @@ Read-Only:
 - `reason` (String)
 - `refused` (List of String)
 - `seen_at` (String)
+
+
+<a id="nestedatt--ports"></a>
+### Nested Schema for `ports`
+
+Read-Only:
+
+- `from` (Number) The first port, 1 to 65535.
+- `protocol` (String) `tcp` or `udp`.
+- `to` (Number) The last port, 1 to 65535. For a single port, the same as `from`.

@@ -74,11 +74,15 @@ func NetworkResourceSchema() schema.Schema {
 				Computed:            true,
 				MarkdownDescription: "`pool_killed_at` as an RFC 3339 timestamp.",
 			},
+			"pq_exchange_available":    schema.BoolAttribute{Computed: true},
+			"pq_exchange_turned_on":    schema.BoolAttribute{Computed: true},
+			"pq_exchange_unable_nodes": schema.Int64Attribute{Computed: true},
 			"relay_pool": schema.StringAttribute{
 				Computed:      true,
 				Optional:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
+			"require_pq_exchange": schema.BoolAttribute{Computed: true},
 			"slug": schema.StringAttribute{
 				Computed:      true,
 				Optional:      true,
@@ -98,41 +102,49 @@ func NetworkResourceSchema() schema.Schema {
 
 // NetworkModel is the Terraform plan/state model for Network.
 type NetworkModel struct {
-	Name           types.String         `tfsdk:"name"`
-	GuardNetworkId types.String         `tfsdk:"guard_network_id"`
-	TenantId       types.String         `tfsdk:"tenant_id"`
-	Labels         types.Map            `tfsdk:"labels"`
-	DisplayName    types.String         `tfsdk:"display_name"`
-	Cidr           types.String         `tfsdk:"cidr"`
-	Config         jsontypes.Normalized `tfsdk:"config"`
-	Slug           types.String         `tfsdk:"slug"`
-	MeshDomain     types.String         `tfsdk:"mesh_domain"`
-	RelayPool      types.String         `tfsdk:"relay_pool"`
-	PoolFallback   types.Bool           `tfsdk:"pool_fallback"`
-	PoolKilled     types.Bool           `tfsdk:"pool_killed"`
-	PoolKilledAt   types.String         `tfsdk:"pool_killed_at"`
-	PoolCapped     types.Bool           `tfsdk:"pool_capped"`
-	PoolCappedAt   types.String         `tfsdk:"pool_capped_at"`
+	Name                  types.String         `tfsdk:"name"`
+	GuardNetworkId        types.String         `tfsdk:"guard_network_id"`
+	TenantId              types.String         `tfsdk:"tenant_id"`
+	Labels                types.Map            `tfsdk:"labels"`
+	DisplayName           types.String         `tfsdk:"display_name"`
+	Cidr                  types.String         `tfsdk:"cidr"`
+	Config                jsontypes.Normalized `tfsdk:"config"`
+	Slug                  types.String         `tfsdk:"slug"`
+	MeshDomain            types.String         `tfsdk:"mesh_domain"`
+	RelayPool             types.String         `tfsdk:"relay_pool"`
+	PoolFallback          types.Bool           `tfsdk:"pool_fallback"`
+	PoolKilled            types.Bool           `tfsdk:"pool_killed"`
+	PoolKilledAt          types.String         `tfsdk:"pool_killed_at"`
+	PoolCapped            types.Bool           `tfsdk:"pool_capped"`
+	PoolCappedAt          types.String         `tfsdk:"pool_capped_at"`
+	RequirePqExchange     types.Bool           `tfsdk:"require_pq_exchange"`
+	PqExchangeAvailable   types.Bool           `tfsdk:"pq_exchange_available"`
+	PqExchangeUnableNodes types.Int64          `tfsdk:"pq_exchange_unable_nodes"`
+	PqExchangeTurnedOn    types.Bool           `tfsdk:"pq_exchange_turned_on"`
 }
 
 // NewNetworkModel returns a model with every attribute set to its typed null; collection types cannot be zero-valued.
 func NewNetworkModel() *NetworkModel {
 	return &NetworkModel{
-		Cidr:           types.StringNull(),
-		Config:         jsontypes.NewNormalizedNull(),
-		DisplayName:    types.StringNull(),
-		GuardNetworkId: types.StringNull(),
-		Labels:         types.MapNull(types.StringType),
-		MeshDomain:     types.StringNull(),
-		Name:           types.StringNull(),
-		PoolCapped:     types.BoolNull(),
-		PoolCappedAt:   types.StringNull(),
-		PoolFallback:   types.BoolNull(),
-		PoolKilled:     types.BoolNull(),
-		PoolKilledAt:   types.StringNull(),
-		RelayPool:      types.StringNull(),
-		Slug:           types.StringNull(),
-		TenantId:       types.StringNull(),
+		Cidr:                  types.StringNull(),
+		Config:                jsontypes.NewNormalizedNull(),
+		DisplayName:           types.StringNull(),
+		GuardNetworkId:        types.StringNull(),
+		Labels:                types.MapNull(types.StringType),
+		MeshDomain:            types.StringNull(),
+		Name:                  types.StringNull(),
+		PoolCapped:            types.BoolNull(),
+		PoolCappedAt:          types.StringNull(),
+		PoolFallback:          types.BoolNull(),
+		PoolKilled:            types.BoolNull(),
+		PoolKilledAt:          types.StringNull(),
+		PqExchangeAvailable:   types.BoolNull(),
+		PqExchangeTurnedOn:    types.BoolNull(),
+		PqExchangeUnableNodes: types.Int64Null(),
+		RelayPool:             types.StringNull(),
+		RequirePqExchange:     types.BoolNull(),
+		Slug:                  types.StringNull(),
+		TenantId:              types.StringNull(),
 	}
 }
 
@@ -176,6 +188,10 @@ func (m *NetworkModel) ToProto(ctx context.Context) (*v1alpha1.Network, diag.Dia
 			out.PoolCappedAt = timestamppb.New(t)
 		}
 	}
+	out.RequirePqExchange = m.RequirePqExchange.ValueBool()
+	out.PqExchangeAvailable = m.PqExchangeAvailable.ValueBool()
+	out.PqExchangeUnableNodes = uint32(m.PqExchangeUnableNodes.ValueInt64())
+	out.PqExchangeTurnedOn = m.PqExchangeTurnedOn.ValueBool()
 	return out, diags
 }
 
@@ -240,6 +256,10 @@ func (m *NetworkModel) FromProto(ctx context.Context, e *v1alpha1.Network) diag.
 	} else {
 		m.PoolCappedAt = types.StringValue(e.PoolCappedAt.AsTime().Format(time.RFC3339))
 	}
+	m.RequirePqExchange = types.BoolValue(e.RequirePqExchange)
+	m.PqExchangeAvailable = types.BoolValue(e.PqExchangeAvailable)
+	m.PqExchangeUnableNodes = types.Int64Value(int64(e.PqExchangeUnableNodes))
+	m.PqExchangeTurnedOn = types.BoolValue(e.PqExchangeTurnedOn)
 	return diags
 }
 
@@ -426,14 +446,18 @@ func NetworkDataSourceSchema() schema1.Schema {
 				MarkdownDescription: "Full resource name of the object to read.",
 				Required:            true,
 			},
-			"pool_capped":    schema1.BoolAttribute{Computed: true},
-			"pool_capped_at": schema1.StringAttribute{Computed: true},
-			"pool_fallback":  schema1.BoolAttribute{Computed: true},
-			"pool_killed":    schema1.BoolAttribute{Computed: true},
-			"pool_killed_at": schema1.StringAttribute{Computed: true},
-			"relay_pool":     schema1.StringAttribute{Computed: true},
-			"slug":           schema1.StringAttribute{Computed: true},
-			"tenant_id":      schema1.StringAttribute{Computed: true},
+			"pool_capped":              schema1.BoolAttribute{Computed: true},
+			"pool_capped_at":           schema1.StringAttribute{Computed: true},
+			"pool_fallback":            schema1.BoolAttribute{Computed: true},
+			"pool_killed":              schema1.BoolAttribute{Computed: true},
+			"pool_killed_at":           schema1.StringAttribute{Computed: true},
+			"pq_exchange_available":    schema1.BoolAttribute{Computed: true},
+			"pq_exchange_turned_on":    schema1.BoolAttribute{Computed: true},
+			"pq_exchange_unable_nodes": schema1.Int64Attribute{Computed: true},
+			"relay_pool":               schema1.StringAttribute{Computed: true},
+			"require_pq_exchange":      schema1.BoolAttribute{Computed: true},
+			"slug":                     schema1.StringAttribute{Computed: true},
+			"tenant_id":                schema1.StringAttribute{Computed: true},
 		},
 		MarkdownDescription: "A Guard network: a WireGuard mesh in a tenant. `cidr` is its address space inside 100.64.0.0/10, the whole of it when unset; changing it replaces the network. This data source reads one by its full resource name.",
 	}
@@ -469,39 +493,47 @@ func (d *networkDataSource) Read(ctx context.Context, req datasource.ReadRequest
 
 // NetworkItemModel is one element of the guard_networks data source's "guard_networks" list.
 type NetworkItemModel struct {
-	GuardNetworkId types.String         `tfsdk:"guard_network_id"`
-	Name           types.String         `tfsdk:"name"`
-	Labels         types.Map            `tfsdk:"labels"`
-	DisplayName    types.String         `tfsdk:"display_name"`
-	Cidr           types.String         `tfsdk:"cidr"`
-	Config         jsontypes.Normalized `tfsdk:"config"`
-	Slug           types.String         `tfsdk:"slug"`
-	MeshDomain     types.String         `tfsdk:"mesh_domain"`
-	RelayPool      types.String         `tfsdk:"relay_pool"`
-	PoolFallback   types.Bool           `tfsdk:"pool_fallback"`
-	PoolKilled     types.Bool           `tfsdk:"pool_killed"`
-	PoolKilledAt   types.String         `tfsdk:"pool_killed_at"`
-	PoolCapped     types.Bool           `tfsdk:"pool_capped"`
-	PoolCappedAt   types.String         `tfsdk:"pool_capped_at"`
+	GuardNetworkId        types.String         `tfsdk:"guard_network_id"`
+	Name                  types.String         `tfsdk:"name"`
+	Labels                types.Map            `tfsdk:"labels"`
+	DisplayName           types.String         `tfsdk:"display_name"`
+	Cidr                  types.String         `tfsdk:"cidr"`
+	Config                jsontypes.Normalized `tfsdk:"config"`
+	Slug                  types.String         `tfsdk:"slug"`
+	MeshDomain            types.String         `tfsdk:"mesh_domain"`
+	RelayPool             types.String         `tfsdk:"relay_pool"`
+	PoolFallback          types.Bool           `tfsdk:"pool_fallback"`
+	PoolKilled            types.Bool           `tfsdk:"pool_killed"`
+	PoolKilledAt          types.String         `tfsdk:"pool_killed_at"`
+	PoolCapped            types.Bool           `tfsdk:"pool_capped"`
+	PoolCappedAt          types.String         `tfsdk:"pool_capped_at"`
+	RequirePqExchange     types.Bool           `tfsdk:"require_pq_exchange"`
+	PqExchangeAvailable   types.Bool           `tfsdk:"pq_exchange_available"`
+	PqExchangeUnableNodes types.Int64          `tfsdk:"pq_exchange_unable_nodes"`
+	PqExchangeTurnedOn    types.Bool           `tfsdk:"pq_exchange_turned_on"`
 }
 
 // NetworkItemAttrTypes returns the attribute types of one guard_networks list element.
 func NetworkItemAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"cidr":             types.StringType,
-		"config":           jsontypes.NormalizedType{},
-		"display_name":     types.StringType,
-		"guard_network_id": types.StringType,
-		"labels":           types.MapType{ElemType: types.StringType},
-		"mesh_domain":      types.StringType,
-		"name":             types.StringType,
-		"pool_capped":      types.BoolType,
-		"pool_capped_at":   types.StringType,
-		"pool_fallback":    types.BoolType,
-		"pool_killed":      types.BoolType,
-		"pool_killed_at":   types.StringType,
-		"relay_pool":       types.StringType,
-		"slug":             types.StringType,
+		"cidr":                     types.StringType,
+		"config":                   jsontypes.NormalizedType{},
+		"display_name":             types.StringType,
+		"guard_network_id":         types.StringType,
+		"labels":                   types.MapType{ElemType: types.StringType},
+		"mesh_domain":              types.StringType,
+		"name":                     types.StringType,
+		"pool_capped":              types.BoolType,
+		"pool_capped_at":           types.StringType,
+		"pool_fallback":            types.BoolType,
+		"pool_killed":              types.BoolType,
+		"pool_killed_at":           types.StringType,
+		"pq_exchange_available":    types.BoolType,
+		"pq_exchange_turned_on":    types.BoolType,
+		"pq_exchange_unable_nodes": types.Int64Type,
+		"relay_pool":               types.StringType,
+		"require_pq_exchange":      types.BoolType,
+		"slug":                     types.StringType,
 	}
 }
 
@@ -538,13 +570,17 @@ func NetworkListDataSourceSchema() schema1.Schema {
 						Computed:            true,
 						MarkdownDescription: "Full resource name.",
 					},
-					"pool_capped":    schema1.BoolAttribute{Computed: true},
-					"pool_capped_at": schema1.StringAttribute{Computed: true},
-					"pool_fallback":  schema1.BoolAttribute{Computed: true},
-					"pool_killed":    schema1.BoolAttribute{Computed: true},
-					"pool_killed_at": schema1.StringAttribute{Computed: true},
-					"relay_pool":     schema1.StringAttribute{Computed: true},
-					"slug":           schema1.StringAttribute{Computed: true},
+					"pool_capped":              schema1.BoolAttribute{Computed: true},
+					"pool_capped_at":           schema1.StringAttribute{Computed: true},
+					"pool_fallback":            schema1.BoolAttribute{Computed: true},
+					"pool_killed":              schema1.BoolAttribute{Computed: true},
+					"pool_killed_at":           schema1.StringAttribute{Computed: true},
+					"pq_exchange_available":    schema1.BoolAttribute{Computed: true},
+					"pq_exchange_turned_on":    schema1.BoolAttribute{Computed: true},
+					"pq_exchange_unable_nodes": schema1.Int64Attribute{Computed: true},
+					"relay_pool":               schema1.StringAttribute{Computed: true},
+					"require_pq_exchange":      schema1.BoolAttribute{Computed: true},
+					"slug":                     schema1.StringAttribute{Computed: true},
 				}},
 			},
 			"tenant_id": schema1.StringAttribute{
@@ -619,6 +655,10 @@ func networkItemFromProto(ctx context.Context, crud *tf.Crud[*v1alpha1.Network, 
 	} else {
 		item.PoolCappedAt = types.StringValue(e.PoolCappedAt.AsTime().Format(time.RFC3339))
 	}
+	item.RequirePqExchange = types.BoolValue(e.RequirePqExchange)
+	item.PqExchangeAvailable = types.BoolValue(e.PqExchangeAvailable)
+	item.PqExchangeUnableNodes = types.Int64Value(int64(e.PqExchangeUnableNodes))
+	item.PqExchangeTurnedOn = types.BoolValue(e.PqExchangeTurnedOn)
 	id, err := crud.IDFromName(e.Name)
 	if err != nil {
 		diags.AddError("unexpected guard_network name", err.Error())

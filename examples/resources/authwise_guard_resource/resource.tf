@@ -7,3 +7,17 @@ resource "authwise_guard_resource" "office_lan" {
   kind         = "subnet"
   address      = "10.20.0.0/16"
 }
+
+# One database on a host, and only its port. Without ports, a grant of the
+# resource gives every port of the address.
+resource "authwise_guard_resource" "orders_db" {
+  tenant_id    = "t-01"
+  network_id   = authwise_guard_network.office.guard_network_id
+  display_name = "Orders database"
+  kind         = "host"
+  address      = "10.0.5.12"
+
+  ports = [
+    { protocol = "tcp", from = 5432, to = 5432 },
+  ]
+}

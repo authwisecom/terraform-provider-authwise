@@ -282,7 +282,7 @@ func (p *AuthwiseProvider) Configure(ctx context.Context, req provider.Configure
 			// accounts (#37).
 			tenancyClientKey: tenancypb.NewAuthwiseTenancyServiceClient(conn),
 
-			guardClientKey:     guardpb.NewGuardControlServiceClient(guardConn),
+			guardClientKey:     guardPortsClient{guardpb.NewGuardControlServiceClient(guardConn)},
 			guardNodeClientKey: guardpb.NewGuardNodeServiceClient(guardConn),
 			// A tenant's Guard people and grants (#41).
 			guardTenantAdminClientKey: guardpb.NewGuardTenantAdminServiceClient(guardConn),
@@ -320,6 +320,7 @@ func (p *AuthwiseProvider) Resources(ctx context.Context) []func() resource.Reso
 		applicationTypeName:            moved(generated.NewApplicationResource, applicationRenamedFrom),
 		applicationSecretTypeName:      moved(generated.NewApplicationSecretResource, applicationSecretRenamedFrom),
 		guardNodeTypeName:              newGuardNodeResource,
+		guardResourceTypeName:          newGuardResourceResource,
 		guardNetworkTypeName:           newGuardNetworkResource,
 		domainTypeName:                 newDomainResource,
 		issuerTypeName:                 newIssuerResource,
@@ -386,7 +387,7 @@ func newFactorResource() resource.Resource {
 // DataSources implements provider.Provider with the generated constructors
 // plus the hand-written ones.
 func (p *AuthwiseProvider) DataSources(ctx context.Context) []func() datasource.DataSource {
-	return guardDataSourceWrap(ctx, append(append(describeSignInProviderDataSources(ctx, generated.DataSources()), newSecretDataSource, newRealmAuthenticationContextSchemaDataSource, newGuardAllowedRelayPoolsDataSource, newInstallStatusDataSource), configJSONDataSources()...))
+	return guardDataSourceWrap(ctx, append(append(typeResourcePorts(ctx, describeSignInProviderDataSources(ctx, generated.DataSources())), newSecretDataSource, newRealmAuthenticationContextSchemaDataSource, newGuardAllowedRelayPoolsDataSource, newInstallStatusDataSource), configJSONDataSources()...))
 }
 
 // Functions implements provider.ProviderWithFunctions: the config data

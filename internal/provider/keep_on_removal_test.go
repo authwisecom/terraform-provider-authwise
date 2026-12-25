@@ -36,6 +36,7 @@ var keepOnRemoval = map[string]string{
 	"authwise_guard_relay_pool.default":                            reasonLeavesNoDefault,
 	"authwise_guard_relay_pool.select":                             reasonServerFills,
 	"authwise_guard_resource.config":                               reasonGuardIgnoresConfig,
+	"authwise_guard_resource.ports":                                reasonPortsStay,
 	"authwise_guard_resource.published_name":                       reasonServerFills,
 	"authwise_guard_resource.translated":                           reasonReplaces,
 	"authwise_guard_tenant_settings.config":                        reasonFailsClosed,
@@ -91,6 +92,9 @@ const (
 	// reasonFailsClosed: kept after its line is removed, it keeps a
 	// narrowing or a limit in force; nothing is widened (ruled 2026-11-18).
 	reasonFailsClosed = "kept, it still narrows or limits: fails closed"
+	// reasonPortsStay: no ports is every port, so a removed line must not
+	// clear them; every_port = true does (plan's ruling C, 2026-12-24).
+	reasonPortsStay = "clearing opens every port; every_port = true says so"
 	// reasonWrittenElsewhere: people, SCIM or node enrolment write it
 	// outside Terraform (set B, ruled 2026-11-18).
 	reasonWrittenElsewhere = "written outside Terraform by people, SCIM or enrolment"

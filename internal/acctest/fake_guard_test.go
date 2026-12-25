@@ -52,7 +52,9 @@ type fakeGuardServer struct {
 	grants map[string][]string
 	// Guard for Kubernetes (fake_guard_k8s_test.go).
 	k8s *fakeGuardK8s
-	seq int
+	// ports is how a resource's ports are treated (tf#95).
+	ports fakeGuardPorts
+	seq   int
 	// auths records the authorization header of every call, to show the
 	// provider's bearer reaches guard-control too.
 	auths []string
@@ -465,6 +467,9 @@ func (f *fakeGuardServer) CreateResource(ctx context.Context, in *guardpb.Create
 	if err := f.translateOnCreateLocked(in.GetParent(), r); err != nil {
 		return nil, err
 	}
+	if err := f.setPortsLocked(r, nil, r.GetPorts()); err != nil {
+		return nil, err
+	}
 	r.Name = in.GetParent() + "/resources/" + f.nextID("res")
 	f.resources[r.GetName()] = r
 	return proto.Clone(r).(*guardpb.Resource), nil
@@ -504,6 +509,9 @@ func (f *fakeGuardServer) PatchResource(ctx context.Context, in *guardpb.PatchRe
 	if err := applyMask(next, in.GetResource(), in.GetUpdateMask().GetPaths()); err != nil {
 		return nil, err
 	}
+	if err := f.patchPortsLocked(next, r, in); err != nil {
+		return nil, err
+	}
 	if !slices.Equal(next.GetServingNodeIds(), r.GetServingNodeIds()) {
 		return nil, status.Error(codes.InvalidArgument, "serving_node_ids may only echo the current set; :associateNodes changes it")
 	}
@@ -529,6 +537,9 @@ func (f *fakeGuardServer) DeleteResource(ctx context.Context, in *guardpb.Delete
 	f.record(ctx)
 	if _, ok := f.resources[in.GetName()]; !ok {
 		return nil, status.Errorf(codes.NotFound, "resource %q not found", in.GetName())
+	}
+	if f.ports.refuseDelete {
+		return nil, status.Error(codes.Unavailable, "guard-control is restarting")
 	}
 	delete(f.resources, in.GetName())
 	return &emptypb.Empty{}, nil

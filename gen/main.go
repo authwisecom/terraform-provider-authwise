@@ -594,8 +594,13 @@ func main() {
 				withImmutable("cidr"),
 				// pool_capped (guard-control#88): the tenant's plan cap on
 				// relay bytes reached, read only like pool_killed.
-				withComputed("mesh_domain", "pool_killed", "pool_killed_at", "pool_capped", "pool_capped_at"),
-				withVolatile("mesh_domain", "pool_killed", "pool_killed_at", "pool_capped", "pool_capped_at"),
+				// The post-quantum exchange (guard-control#136) is read only
+				// here, require_pq_exchange included: no ticket asks for the
+				// switch yet.
+				withComputed("mesh_domain", "pool_killed", "pool_killed_at", "pool_capped", "pool_capped_at",
+					"require_pq_exchange", "pq_exchange_available", "pq_exchange_turned_on", "pq_exchange_unable_nodes"),
+				withVolatile("mesh_domain", "pool_killed", "pool_killed_at", "pool_capped", "pool_capped_at",
+					"require_pq_exchange", "pq_exchange_available", "pq_exchange_turned_on", "pq_exchange_unable_nodes"),
 				withJSON("config")),
 			// A relay's credential (:issueCredential, apis v0.59.0) is the
 			// hand-written wrapper's in internal/provider: issued once and
@@ -655,7 +660,11 @@ func main() {
 					"Every serving node must have reported the `app-translate` capability (`authwise_guard_node.capabilities`). `published_name` defaults to the address's first two labels under the network's mesh domain."),
 				guard("resource"), guardList("resources"),
 				withRequired("kind", "address"), withImmutable("kind", "translated"),
-				withComputed("serving_node_ids", "addresses", "serving_node_groups", "virtual_address"), withVolatile("addresses"), withJSON("config"),
+				withComputed("serving_node_ids", "addresses", "serving_node_groups", "virtual_address"), withVolatile("addresses"),
+				// ports (tf#95) nests deeper than a generated attribute may:
+				// JSON here, and a typed set, with every_port beside it, in
+				// internal/provider/guard_resource_ports.go.
+				withJSON("config", "ports"),
 				gentf.Associate{Target: reflect.TypeFor[guardpb.Node](), Attribute: "nodes", TypeName: "guard_resource_nodes"}),
 			// A node terraform declares is a pre-registered server (#32 stage
 			// 2). Created without a public_key it is PENDING, and the create
@@ -677,10 +686,12 @@ func main() {
 				// (enforcing, enforcement; guard-control v0.36.1) move with
 				// group membership and the agent's polls, not with a write here.
 				withComputed("allowed_ips", "owner_id", "state", "roles", "auth_code", "auth_code_expires_at", "last_seen_at", "platform",
-					"enrollment_key", "trusted_issuer_rule", "ephemeral", "enforcing", "enforcement"),
-				withVolatile("node_groups", "capabilities", "enforcing", "enforcement"),
+					"enrollment_key", "trusted_issuer_rule", "ephemeral", "enforcing", "enforcement", "pq_exchange", "last_seen_place"),
+				withVolatile("node_groups", "capabilities", "enforcing", "enforcement", "pq_exchange", "last_seen_place"),
 				withSensitive("auth_code"),
-				withJSON("config")),
+				// last_seen_place's coordinates are optional doubles, which
+				// a generated attribute has no type for: JSON.
+				withJSON("config", "last_seen_place")),
 			// Node groups (train 2026.11.GFK.1, GUARD_KUBERNETES.md §7): a
 			// named set of a network's nodes that grants and serving name as
 			// one. Members are authwise_guard_node_group_members, the group's
