@@ -14,8 +14,10 @@ resource "authwise_theme" "brand" {
 
   # Fixed at creation: kit refuses a change, so another layout is another
   # theme.
-  layout     = "center"
-  stylesheet = local.center.starter.stylesheet
+  layout = "center"
+
+  # kit reads the stylesheet as base64.
+  stylesheet = base64encode(local.center.starter.stylesheet)
 
   # The starter's values, with ours on top. Colours are six hex digits
   # without "#"; the stylesheet adds it.

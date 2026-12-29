@@ -29,8 +29,10 @@ resource "authwise_theme" "brand" {
 
   # Fixed at creation: kit refuses a change, so another layout is another
   # theme.
-  layout     = "center"
-  stylesheet = local.center.starter.stylesheet
+  layout = "center"
+
+  # kit reads the stylesheet as base64.
+  stylesheet = base64encode(local.center.starter.stylesheet)
 
   # The starter's values, with ours on top. Colours are six hex digits
   # without "#"; the stylesheet adds it.
@@ -69,7 +71,7 @@ resource "authwise_theme" "brand" {
 - `layout` (String)
 - `placeholder_content` (String) `placeholder_content` as a JSON object.
 - `placeholder_stylesheet_attributes` (String) `placeholder_stylesheet_attributes` as a JSON object.
-- `stylesheet` (String)
+- `stylesheet` (String) The theme's CSS as a Go template, **base64-encoded**: `base64encode(local.center.starter.stylesheet)`, or `filebase64("theme.css")`. kit serves the sign-in pages without the theme's colours when it is plain CSS, so a value that is not base64 is refused at plan. The value is sent and read back as written. Only this attribute is encoded, not the two schemas.
 - `stylesheet_attributes` (String) `stylesheet_attributes` as a JSON object.
 - `stylesheet_attributes_schema` (String)
 - `tenant_id` (String) Parent identifier `tenant_id`; overrides the provider default, and reads back from the name. Changing a configured one replaces the resource.

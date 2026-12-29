@@ -1,3 +1,18 @@
+## 0.41.1 (Unreleased)
+
+BUG FIXES:
+
+* **`authwise_theme.stylesheet` is base64, and the examples passed plain CSS.**
+  kit stores plain CSS and then can't read it, so a theme made from the
+  examples gave sign-in pages without its colours. The examples now use
+  `base64encode(...)`, and the attribute's description says so.
+  * **If your configuration has plain CSS there, `terraform plan` now fails**
+    with an error that names the fix: wrap the value in `base64encode(...)`,
+    and the next apply updates the theme in place.
+  * The provider converts nothing: the value is sent as written. The two
+    schemas, `stylesheet_attributes_schema` and `content_schema`, stay as they
+    are.
+
 ## 0.41.0 (December 25, 2026)
 
 FEATURES:

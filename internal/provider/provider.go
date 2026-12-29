@@ -348,6 +348,7 @@ func (p *AuthwiseProvider) Resources(ctx context.Context) []func() resource.Reso
 		issuerTypeName:                 newIssuerResource,
 		issuerDomainBindingTypeName:    newIssuerDomainBindingResource,
 		scopeTypeName:                  newScopeResource,
+		themeTypeName:                  newThemeResource,
 		scopeAccessPermissionsTypeName: newScopeAccessPermissionsResource,
 		signInProviderTypeName:         newSignInProviderResource,
 	}),

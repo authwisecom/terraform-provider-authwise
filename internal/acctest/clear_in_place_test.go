@@ -250,7 +250,7 @@ resource "authwise_application" "app" {
 			"stylesheet_attributes":             `jsonencode({ accent = "navy" })`,
 			"labels":                            `{ team = "identity" }`,
 			"content_schema":                    `"{}"`,
-			"stylesheet":                        `"body { color: navy; }"`,
+			"stylesheet":                        `base64encode("body { color: navy; }")`,
 			"stylesheet_attributes_schema":      `"{}"`,
 		},
 	},

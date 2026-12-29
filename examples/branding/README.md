@@ -20,7 +20,8 @@ variant, then the tenant's default theme (`authwise_tenant_branding`).
   It carries a stylesheet template, the attributes the template reads,
   the page text, and a JSON Schema for each. The theme takes the starter
   whole and overrides a few keys with `merge`. Colours are six hex digits
-  without `#`, because the template adds it. `layout` is fixed at
+  without `#`, because the template adds it. kit reads the stylesheet as
+  base64, hence the `base64encode`. `layout` is fixed at
   creation: to change layout, create another theme.
 - **The default variant** is the issuer's. It overrides the subheading.
 - **The partners variant** uses the same theme with a different colour
