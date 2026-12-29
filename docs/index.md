@@ -239,6 +239,22 @@ and they carry a required `<type>_id` attribute for it:
 `authwise_access_permission`, `authwise_access_role`, `authwise_domain` and
 `authwise_scope`.
 
+## A server newer than the provider
+
+A server can hold settings that this version of the provider does not know,
+set in the console for example. No plan shows them. The provider warns when it
+finds some in a block that Terraform writes, and names the block. Upgrade the
+provider before you change that block: Terraform writes it whole, so the
+change can remove them.
+
+On a realm the provider goes further:
+
+- `authwise_realm` keeps such settings in the authentication policy, which it
+  does not manage, and warns that it did. If the rest of `config` holds some,
+  it refuses to change `config`.
+- `authwise_realm_authentication_policy` refuses to write over them, on create
+  too. Destroying it clears the policy, with a warning.
+
 ## Configs built by data sources
 
 Providers, factors and applications carry a type-specific config, packed as a

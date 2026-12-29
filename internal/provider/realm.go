@@ -133,6 +133,16 @@ func (r *realmResource) Update(ctx context.Context, req resource.UpdateRequest, 
 			return
 		}
 
+		var held *heldRealm
+		ctx, held = withHeldRealm(ctx, got)
+		defer func() {
+			if len(held.carried) > 0 {
+				resp.Diagnostics.AddWarning("settings that this provider version does not know were kept",
+					fmt.Sprintf("%s has them in %s, the authentication policy, which this resource does not manage. They were written back as the server sent them. Upgrade the provider to see them in a plan.",
+						name.ValueString(), quotePaths(held.carried)))
+			}
+		}()
+
 		if policy := got.GetConfig().GetAuthentication(); policy != nil {
 			b, err := protojson.Marshal(policy)
 			if err != nil {
@@ -189,7 +199,9 @@ func stripAuthentication(ctx context.Context, state *tfsdk.State, prior jsontype
 	if err != nil {
 		return
 	}
-	if _, ok := doc[authenticationKey]; !ok {
+	// An empty document without the policy is a config that holds only
+	// settings this provider version does not know.
+	if _, ok := doc[authenticationKey]; !ok && len(doc) > 0 {
 		return
 	}
 	delete(doc, authenticationKey)

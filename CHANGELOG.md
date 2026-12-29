@@ -1,3 +1,27 @@
+## 0.42.0 (Unreleased)
+
+FEATURES:
+
+* **The provider says when a server has settings it does not know.** A server
+  newer than the provider can hold settings, set in the console for example,
+  that no plan shows. Terraform writes a `config` block whole, so changing
+  one could remove them without a word. Now:
+  * Reading or writing such an object **warns**, once per kind of object, and
+    names the block. This covers the blocks Terraform writes: `config` of a
+    realm, issuer, audience, application, sign-in provider, factor and tenant,
+    `auth` and `tls` of an endpoint, `ports` of a Guard resource, and a
+    realm's authentication policy.
+  * **`authwise_realm` keeps such settings in the authentication policy**,
+    which it does not manage, when it changes the rest of `config`, and warns
+    that it did.
+  * **`authwise_realm` refuses to change `config`, and
+    `authwise_realm_authentication_policy` refuses to write the policy**, where
+    that would remove such settings. Nothing is written. Upgrade the provider,
+    or clear the settings where they were set. Destroying the policy still
+    clears all of it, with a warning.
+  * It protects from this version on: older versions still remove such
+    settings.
+
 ## 0.41.1 (December 30, 2026)
 
 BUG FIXES:

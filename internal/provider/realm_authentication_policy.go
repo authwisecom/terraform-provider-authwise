@@ -189,7 +189,19 @@ func (r *realmAuthenticationPolicyResource) write(ctx context.Context, plan tfsd
 	ctx, w := withWarnings(ctx)
 	defer w.report(diags)
 
-	_, err := r.client.PatchRealm(ctx, &identitypb.PatchRealmRequest{
+	// The write replaces the policy, and this resource owns it: settings it
+	// does not know would go without any plan having shown them.
+	held, err := r.client.GetRealm(ctx, &identitypb.GetRealmRequest{Name: realm})
+	if err != nil {
+		diags.AddError("reading the realm authentication policy failed", err.Error())
+		return
+	}
+	if paths := unknownInBlock(held.ProtoReflect(), authenticationPolicyPath); len(paths) > 0 {
+		diags.AddError("the realm authentication policy was not written", unknownRefusal(realm, paths))
+		return
+	}
+
+	_, err = r.client.PatchRealm(ctx, &identitypb.PatchRealmRequest{
 		Name:       realm,
 		Realm:      &corepb.Realm{Config: &corepb.RealmConfig{Authentication: policy}},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{authenticationPolicyPath}},
@@ -232,6 +244,11 @@ func (r *realmAuthenticationPolicyResource) Read(ctx context.Context, req resour
 		server = &corepb.AuthenticationPolicy{}
 	}
 
+	// Settings this provider version does not know are the watch's to
+	// report. Compared here, they would make every refresh rewrite state.
+	server = proto.CloneOf(server)
+	discardUnknown(server.ProtoReflect())
+
 	if proto.Equal(prior, server) {
 		return
 	}
@@ -261,7 +278,19 @@ func (r *realmAuthenticationPolicyResource) Delete(ctx context.Context, req reso
 		return
 	}
 
-	_, err := r.client.PatchRealm(ctx, &identitypb.PatchRealmRequest{
+	held, err := r.client.GetRealm(ctx, &identitypb.GetRealmRequest{Name: realm.ValueString()})
+	if err != nil {
+		if !aip.IsNotFound(err) {
+			resp.Diagnostics.AddError("reading the realm authentication policy failed", err.Error())
+		}
+		return
+	}
+	if paths := unknownInBlock(held.ProtoReflect(), authenticationPolicyPath); len(paths) > 0 {
+		resp.Diagnostics.AddWarning("settings that this provider version does not know are cleared with the policy",
+			fmt.Sprintf("%s has them in %s. Destroying the policy clears all of it.", realm.ValueString(), quotePaths(paths)))
+	}
+
+	_, err = r.client.PatchRealm(ctx, &identitypb.PatchRealmRequest{
 		Name:       realm.ValueString(),
 		Realm:      &corepb.Realm{Config: &corepb.RealmConfig{}},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{authenticationPolicyPath}},

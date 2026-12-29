@@ -247,12 +247,14 @@ func (p *AuthwiseProvider) Configure(ctx context.Context, req provider.Configure
 		return
 	}
 
+	unknown := newUnknownFieldsSeen()
 	dial := func(target string, opts ...grpc.DialOption) (*grpc.ClientConn, error) {
 		return grpc.NewClient(target, append(opts,
 			grpc.WithTransportCredentials(transport),
 			grpc.WithChainUnaryInterceptor(
 				authwise.NewBearerCredentialsInterceptor(bearerService),
 				warningInterceptor,
+				unknown.interceptor,
 			),
 			// UploadAsset and DownloadAsset stream: without this they carry
 			// no bearer (#39). Streams carry no warning header.
@@ -298,7 +300,7 @@ func (p *AuthwiseProvider) Configure(ctx context.Context, req provider.Configure
 
 	providerData := &tfruntime.ProviderData{
 		Clients: map[string]any{
-			"identity": userContactClient{issuerDeleteClient{bindingRefusalClient{newThemeVariantDefaultClient(identitypb.NewAuthwiseIdentityServiceClient(conn))}}},
+			"identity": realmConfigClient{userContactClient{issuerDeleteClient{bindingRefusalClient{newThemeVariantDefaultClient(identitypb.NewAuthwiseIdentityServiceClient(conn))}}}},
 			"access":   accesspb.NewAuthwiseAccessServiceClient(conn),
 			// The public tenancy service, on kit's endpoint: service
 			// accounts (#37).
@@ -334,7 +336,7 @@ func (p *AuthwiseProvider) Configure(ctx context.Context, req provider.Configure
 // substituting the hand-written wrappers that add behavior the generator does
 // not express, plus the resources whose shapes are beyond it.
 func (p *AuthwiseProvider) Resources(ctx context.Context) []func() resource.Resource {
-	return guardWrap(ctx, append(substitute(ctx, generated.Resources(), map[string]func() resource.Resource{
+	return watchUnknownFields(ctx, guardWrap(ctx, append(substitute(ctx, generated.Resources(), map[string]func() resource.Resource{
 		accessBindingTypeName:          newAccessBindingResource,
 		realmTypeName:                  newRealmResource,
 		factorTypeName:                 newFactorResource,
@@ -374,7 +376,7 @@ func (p *AuthwiseProvider) Resources(ctx context.Context) []func() resource.Reso
 		newGuardResourceNodeGroupsResource,
 		newGuardTrustedIssuerResource,
 		newGuardEnrollmentKeyResource,
-	))
+	)))
 }
 
 // substitute replaces generated constructors with wrappers, matched on the
