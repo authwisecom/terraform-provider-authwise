@@ -31,7 +31,7 @@ resource "authwise_theme" "t" {
 			{
 				Config:      config(fmt.Sprintf("%q", css)),
 				PlanOnly:    true,
-				ExpectError: regexp.MustCompile(`not base64[\s\S]*base64encode`),
+				ExpectError: regexp.MustCompile(`stylesheet\s+must\s+be\s+the\s+CSS\s+template\s+encoded\s+as\s+standard\s+base64[\s\S]*base64encode`),
 			},
 			{
 				Config: config(fmt.Sprintf("base64encode(%q)", css)),

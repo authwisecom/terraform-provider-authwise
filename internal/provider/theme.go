@@ -89,6 +89,6 @@ func (base64Validator) ValidateString(_ context.Context, req validator.StringReq
 	}
 	if _, err := base64.StdEncoding.DecodeString(req.ConfigValue.ValueString()); err != nil {
 		resp.Diagnostics.AddAttributeError(req.Path, "not base64",
-			"This must be base64, and it is not ("+err.Error()+"). If it is plain CSS, wrap it: base64encode(...), or filebase64(\"theme.css\") for a file.")
+			"stylesheet must be the CSS template encoded as standard base64, and it is not ("+err.Error()+"). If it is plain CSS, wrap it: base64encode(...), or filebase64(\"theme.css\") for a file.")
 	}
 }
