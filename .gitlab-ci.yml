@@ -39,6 +39,31 @@ stages:
         - .go
         - .golangci-lint
 
+# A pinned Terraform CLI on PATH. Without it terraform-plugin-testing and
+# tfplugindocs ask checkpoint-api.hashicorp.com for the latest version, and
+# an outage there fails the job (2026-12-30).
+.terraform-cli:
+  extends: .go-cache
+  variables:
+    TF_VERSION: "1.15.9"
+    CHECKPOINT_DISABLE: "1"
+  before_script:
+    - !reference [.go-cache, before_script]
+    - mkdir -p .terraform-bin/${TF_VERSION}
+    - '[ -x ".terraform-bin/${TF_VERSION}/terraform" ] || go run github.com/hashicorp/hc-install/cmd/hc-install@v0.9.4 install -version "${TF_VERSION}" -path ".terraform-bin/${TF_VERSION}" terraform'
+    - export PATH="$CI_PROJECT_DIR/.terraform-bin/${TF_VERSION}:$PATH"
+    - export TF_ACC_TERRAFORM_PATH="$CI_PROJECT_DIR/.terraform-bin/${TF_VERSION}/terraform"
+  cache:
+    - key:
+        files:
+          - go.sum
+      paths:
+        - .go
+        - .golangci-lint
+    - key: terraform-${TF_VERSION}
+      paths:
+        - .terraform-bin
+
 # Compute the version once per pipeline and fan it out as a dotenv
 # artifact. On tag pipelines this job is the release gate: a lightweight
 # tag computes as X.Y.Z-<sha8>, mismatches the tag, and fails here —
@@ -66,7 +91,7 @@ version:
 # builds, and the unit suite passes.
 test:
   stage: test
-  extends: .go-cache
+  extends: .terraform-cli
   script:
     - go mod tidy && git diff --exit-code go.mod go.sum
     - (cd gen && go run .) && git diff --exit-code
@@ -166,7 +191,7 @@ realserver:
 # examples/): a schema change without `make docs` fails here.
 docs:
   stage: test
-  extends: .go-cache
+  extends: .terraform-cli
   script:
     - make docs
     - git diff --exit-code docs
